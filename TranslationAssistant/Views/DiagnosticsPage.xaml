@@ -1,0 +1,90 @@
+<Page
+    x:Class="TranslationAssistant.Views.DiagnosticsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:TranslationAssistant.Views"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    Loaded="Page_Loaded"
+    Unloaded="Page_Unloaded"
+    mc:Ignorable="d"
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+
+    <Grid Padding="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="Diagnostics &amp; Logs" Style="{ThemeResource TitleTextBlockStyle}" Margin="0,0,0,16"/>
+
+        <!-- Toolbar -->
+        <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                <Button Command="{x:Bind ViewModel.CopyLogsCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE8C8;" FontSize="14" />
+                        <TextBlock Text="Copy to Clipboard" />
+                    </StackPanel>
+                </Button>
+                <Button Click="ExportLogs_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE74E;" FontSize="14" />
+                        <TextBlock Text="Export Logs" />
+                    </StackPanel>
+                </Button>
+                <Button Command="{x:Bind ViewModel.ClearLogsCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE74D;" FontSize="14" />
+                        <TextBlock Text="Clear Logs" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <CalendarDatePicker Grid.Column="2" 
+                                PlaceholderText="Filter by Date"
+                                Date="{x:Bind ViewModel.FilterDate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        </Grid>
+
+        <!-- Log TextBox -->
+        <TextBox Grid.Row="2"
+                 Text="{x:Bind ViewModel.FormattedLogs, Mode=OneWay}"
+                 IsReadOnly="True"
+                 AcceptsReturn="True"
+                 TextWrapping="Wrap"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 FontFamily="Consolas"
+                 FontSize="12"
+                 Visibility="{x:Bind ViewModel.HasLogs, Mode=OneWay}" />
+
+        <!-- Empty state -->
+        <StackPanel Grid.Row="2"
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Center"
+                    Spacing="12"
+                    Visibility="{x:Bind ViewModel.ShowEmptyState, Mode=OneWay}">
+            <FontIcon Glyph="&#xE9D9;" FontSize="48"
+                      Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                      HorizontalAlignment="Center" />
+            <TextBlock Text="No diagnostic logs yet"
+                       FontSize="16"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       HorizontalAlignment="Center" />
+            <TextBlock Text="Logs will appear here as the pipeline processes captions and translations."
+                       FontSize="13"
+                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                       HorizontalAlignment="Center"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center"
+                       MaxWidth="360" />
+        </StackPanel>
+    </Grid>
+</Page>

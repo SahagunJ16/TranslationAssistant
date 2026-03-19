@@ -1,0 +1,146 @@
+<Page
+    x:Class="TranslationAssistant.Views.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+
+    xmlns:local="using:TranslationAssistant.Views"
+    xmlns:viewmodels="using:TranslationAssistant.ViewModels"
+    xmlns:CommunityToolkitControls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:Controls="using:TranslationAssistant.Views.Controls"
+
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+>
+
+    <Controls:PageBaseLayout>
+        <Controls:PageBaseLayout.HeaderLeft>
+            <TextBlock Text="Settings" Style="{ThemeResource TitleTextBlockStyle}" />
+        </Controls:PageBaseLayout.HeaderLeft>
+        <Controls:PageBaseLayout.Body>
+            <StackPanel Spacing="16">
+
+                <!-- Appearance -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Appearance &amp; behavior" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,0,6" />
+                
+                    <CommunityToolkitControls:SettingsCard Header="App theme"
+                                            Description="Select which app theme to display.">
+                        <CommunityToolkitControls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE790;" />
+                        </CommunityToolkitControls:SettingsCard.HeaderIcon>
+                        <ComboBox Width="200"
+                                    ItemsSource="{x:Bind ViewModel.Themes}"
+                                    SelectedItem="{x:Bind ViewModel.SelectedTheme, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="viewmodels:ThemeOption">
+                                    <TextBlock Text="{x:Bind DisplayName}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </CommunityToolkitControls:SettingsCard>
+                </StackPanel>
+
+                <!-- Translation -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Translation Configuration" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,0,6" />
+                
+                    <CommunityToolkitControls:SettingsCard Header="Source Language"
+                                            Description="The primary spoken language to capture.">
+                        <CommunityToolkitControls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE986;" />
+                        </CommunityToolkitControls:SettingsCard.HeaderIcon>
+                        <ComboBox Width="200"
+                                    ItemsSource="{x:Bind ViewModel.SourceLanguages}"
+                                    SelectedItem="{x:Bind ViewModel.SelectedSourceLanguage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="viewmodels:LanguageOption">
+                                    <TextBlock Text="{x:Bind DisplayName}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </CommunityToolkitControls:SettingsCard>
+
+                    <CommunityToolkitControls:SettingsCard Header="Target Language"
+                                            Description="The destination language to translate into.">
+                        <CommunityToolkitControls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8C1;" />
+                        </CommunityToolkitControls:SettingsCard.HeaderIcon>
+                        <ComboBox Width="200"
+                                    ItemsSource="{x:Bind ViewModel.TargetLanguages}"
+                                    SelectedItem="{x:Bind ViewModel.SelectedTargetLanguage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="viewmodels:LanguageOption">
+                                    <TextBlock Text="{x:Bind DisplayName}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </CommunityToolkitControls:SettingsCard>
+
+                    <CommunityToolkitControls:SettingsExpander 
+                        Header="Recent translation log"
+                        Description="Show recent finalized translations in live log and on the overlay."
+                    >
+                        <CommunityToolkitControls:SettingsExpander.HeaderIcon>
+                            <FontIcon Glyph="&#xE7BC;" />
+                        </CommunityToolkitControls:SettingsExpander.HeaderIcon>
+                        <ToggleSwitch IsOn="True" />
+                        <CommunityToolkitControls:SettingsExpander.Items
+                        >
+                
+                            <CommunityToolkitControls:SettingsCard 
+                                Header="Maximum log items"
+                                Description="Maximum number of recent translation log items to display.">
+                                <NumberBox Width="170"
+                                            Value="{x:Bind ViewModel.DisplayedSentences, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                            Minimum="1" Maximum="20" SpinButtonPlacementMode="Inline" />
+                            </CommunityToolkitControls:SettingsCard>
+                        </CommunityToolkitControls:SettingsExpander.Items>
+                    </CommunityToolkitControls:SettingsExpander>
+
+                </StackPanel>
+                
+                <!-- Overlay -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Overlay" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,0,6" />
+                
+                    <CommunityToolkitControls:SettingsCard Header="Font Size">
+                        <CommunityToolkitControls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8D2;" />
+                        </CommunityToolkitControls:SettingsCard.HeaderIcon>
+                        <Slider Width="200" Minimum="12" Maximum="64" StepFrequency="0.5"
+                                Value="{x:Bind ViewModel.OverlayFontSize, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </CommunityToolkitControls:SettingsCard>
+                
+                    <CommunityToolkitControls:SettingsCard Header="Background Opacity">
+                        <CommunityToolkitControls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xF08C;" />
+                        </CommunityToolkitControls:SettingsCard.HeaderIcon>
+                        <Slider Width="200" Minimum="0.10" Maximum="1.0" StepFrequency="0.05"
+                                Value="{x:Bind ViewModel.OverlayOpacity, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </CommunityToolkitControls:SettingsCard>
+
+                    <CommunityToolkitControls:SettingsCard Header="Always On Top">
+                        <CommunityToolkitControls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE840;" />
+                        </CommunityToolkitControls:SettingsCard.HeaderIcon>
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.OverlayIsTopmost, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </CommunityToolkitControls:SettingsCard>
+                </StackPanel>
+
+                <!-- Data -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Data" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,0,6" />
+                
+                    <CommunityToolkitControls:SettingsCard Header="Database Management"
+                                            Description="History retention and database management options will be available in a future update.">
+                        <CommunityToolkitControls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE1D3;" />
+                        </CommunityToolkitControls:SettingsCard.HeaderIcon>
+                    </CommunityToolkitControls:SettingsCard>
+                </StackPanel>
+            </StackPanel>
+        </Controls:PageBaseLayout.Body>
+    </Controls:PageBaseLayout>
+</Page>

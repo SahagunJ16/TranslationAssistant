@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "TranslationAssistant (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "TranslationAssistant (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

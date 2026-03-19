@@ -1,0 +1,284 @@
+<Page
+    x:Class="TranslationAssistant.Views.HistoryPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+
+    xmlns:sys="using:System"
+    xmlns:local="using:TranslationAssistant.Views"
+    xmlns:ViewModels="using:TranslationAssistant.ViewModels"
+    xmlns:CommunityToolkitControls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:Controls="using:TranslationAssistant.Views.Controls"
+    xmlns:Converters="using:TranslationAssistant.Converters"
+
+    Loaded="Page_Loaded"
+    Unloaded="Page_Unloaded"
+
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+>
+    <Page.Resources>
+        <Converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+        <Converters:BoolToSelectionModeConverter x:Key="BoolToSelectionModeConverter" />
+
+        <DataTemplate x:Key="HistoryEntryTemplate" x:DataType="ViewModels:SelectableHistoryEntry">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <!-- Original text -->
+                <TextBlock Grid.Row="0" Text="{x:Bind OriginalText, Mode=OneWay}" 
+                           Style="{ThemeResource BaseTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           FontSize="10" TextWrapping="Wrap"
+                           Tapped="OnOriginalTextTapped"
+                           Tag="{x:Bind}"
+                           Margin="0,0,0,0" />
+                <!-- Translated text -->
+                <TextBlock Grid.Row="1" Text="{x:Bind TranslatedText, Mode=OneWay}" 
+                           Style="{ThemeResource BodyTextBlockStyle}"
+                           FontSize="12" TextWrapping="Wrap"
+                           Tapped="OnTranslatedTextTapped"
+                           Tag="{x:Bind}"
+                           Margin="0,0,0,6" />
+                <!-- Metadata row -->
+                <Grid Grid.Row="2" Margin="0,0,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    
+                    <TextBlock Grid.Column="0" Text="{x:Bind TargetLanguageDisplayName, Mode=OneWay}" 
+                               FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                               
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{x:Bind Entry.ApiName}" FontSize="11" 
+                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        <TextBlock Text="•" FontSize="11" 
+                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        <TextBlock Text="{x:Bind FormattedTimestamp, Mode=OneWay}" FontSize="11" 
+                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Controls:PageBaseLayout>
+        <Controls:PageBaseLayout.HeaderLeft>
+            <TextBlock Text="Translation History" Style="{ThemeResource TitleTextBlockStyle}" />
+        </Controls:PageBaseLayout.HeaderLeft>
+
+        <Controls:PageBaseLayout.HeaderSub>
+            <StackPanel Spacing="12">
+
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    
+                    <AutoSuggestBox
+                        Grid.Column="0"
+                        PlaceholderText="Search"
+                        Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        HorizontalAlignment="Left"
+                        QueryIcon="Find"
+                        QuerySubmitted="SearchBox_QuerySubmitted"
+                        MinWidth="400"
+                        MaxWidth="600"/>
+                        
+                    <StackPanel
+                        Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="4"
+                    >
+                        <ToggleButton
+                            x:Name="FilterToggle"
+                            VerticalAlignment="Stretch">
+                            <FontIcon Glyph="&#xE71C;" FontSize="14"  />
+                        </ToggleButton>
+                        <Button
+                            VerticalAlignment="Stretch"
+                             Command="{x:Bind ViewModel.ApplyFiltersCommand}">
+                            <FontIcon Glyph="&#xE72C;" FontSize="14"  />
+                        </Button>
+                        <Button
+                            VerticalAlignment="Stretch"
+                            Click="OnExportClicked">
+                            <FontIcon Glyph="&#xE896;" FontSize="14"  />
+                        </Button>
+                    </StackPanel>
+
+                </Grid>
+                
+                <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                <Grid
+                    Visibility="{Binding IsChecked, ElementName=FilterToggle, Converter={StaticResource BoolToVisibilityConverter}}"
+                >
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel
+                        Grid.Column="0"
+                        Orientation="Horizontal"
+                        Spacing="4"
+                        HorizontalAlignment="Left"
+                    >
+                        <CalendarDatePicker
+                            Header="Start Date"
+                            PlaceholderText="-"
+                            MinWidth="120"
+                            DateFormat="{}{year.full}-{month.integer(2)}-{day.integer(2)}"
+                            Date="{x:Bind ViewModel.StartDate, Mode=TwoWay}"
+                            DateChanged="DatePickers_DateChanged"/>
+
+                        <CalendarDatePicker
+                            Header="End Date"
+                            PlaceholderText="-"
+                            MinWidth="120"
+                            DateFormat="{}{year.full}-{month.integer(2)}-{day.integer(2)}"
+                            Date="{x:Bind ViewModel.EndDate, Mode=TwoWay}"
+                            DateChanged="DatePickers_DateChanged" />
+
+                    </StackPanel>
+
+                    <StackPanel
+                        Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="4"
+                        HorizontalAlignment="Right"
+                    >
+                        <ComboBox 
+                            Header="Items"
+                            PlaceholderText="-"
+                            MinWidth="120"
+                            ItemsSource="{x:Bind ViewModel.PageSizeOptions}" 
+                            SelectedItem="{x:Bind ViewModel.PageSize, Mode=TwoWay}" />
+
+                        <ProgressRing IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" Width="18" Height="18" />
+                    </StackPanel>
+
+                </Grid>
+                
+                <Border 
+                    Height="1"
+                    Visibility="{Binding IsChecked, ElementName=FilterToggle, Converter={StaticResource BoolToVisibilityConverter}}" 
+                    Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                    
+                        <ToggleButton
+                            x:Name="DeleteToggle"
+                            VerticalAlignment="Stretch">
+                            <FontIcon Glyph="&#xE71C;" FontSize="14"  />
+                        </ToggleButton>
+            </StackPanel>
+        </Controls:PageBaseLayout.HeaderSub>
+        <Controls:PageBaseLayout.Body>
+            <StackPanel Spacing="16">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Compact Action Bar -->
+                    <StackPanel Visibility="Collapsed" Grid.Row="2" Orientation="Horizontal" Spacing="6" Margin="0,0,0,6">
+                        <Button Content="Select All" Command="{x:Bind ViewModel.SelectAllCommand}" 
+                                Height="28" FontSize="12" Padding="10,2" />
+                        <Button Content="Deselect All" Command="{x:Bind ViewModel.DeselectAllCommand}" 
+                                Height="28" FontSize="12" Padding="10,2" />
+                        <AppBarSeparator Height="20" />
+                        <Button Click="OnExportClicked" Height="28" Padding="10,2">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <FontIcon Glyph="&#xE78C;" FontSize="12" />
+                                <TextBlock Text="Export CSV" FontSize="12" />
+                            </StackPanel>
+                        </Button>
+                        <Button Click="OnDeleteClicked" Height="28" Padding="10,2">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <FontIcon Glyph="&#xE74D;" FontSize="12" 
+                                          Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                                <TextBlock Text="Delete" FontSize="12" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Dense History List -->
+                    <ListView Grid.Row="3"
+                              x:Name="HistoryListView"
+                              ItemsSource="{x:Bind ViewModel.HistoryEntries, Mode=OneWay}"
+                              SelectionMode="{Binding IsChecked, ElementName=DeleteToggle, Converter={StaticResource BoolToSelectionModeConverter}}"
+                              SelectionChanged="HistoryListView_SelectionChanged"
+                              ItemTemplate="{StaticResource HistoryEntryTemplate}"
+                              Visibility="{x:Bind ViewModel.ShowContent, Mode=OneWay}"
+                              Padding="0">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                                <Setter Property="Padding" Value="15,10,10,10"/>
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                    </ListView>
+
+                    <!-- Empty State -->
+                    <StackPanel Grid.Row="3"
+                                VerticalAlignment="Center"
+                                HorizontalAlignment="Center"
+                                Spacing="8"
+                                Visibility="{x:Bind ViewModel.ShowEmptyState, Mode=OneWay}">
+                        <FontIcon Glyph="&#xE81C;" FontSize="36"
+                                  Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                  HorizontalAlignment="Center" />
+                        <TextBlock Text="No translation history yet"
+                                   FontSize="14"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Text="Translated captions will appear here as the pipeline runs."
+                                   FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                   HorizontalAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
+                                   MaxWidth="320" />
+                    </StackPanel>
+
+                    <!-- Copy notification -->
+                    <InfoBar Grid.Row="4"
+                             IsOpen="{x:Bind ViewModel.ShowCopyNotification, Mode=OneWay}"
+                             Message="{x:Bind ViewModel.CopyNotificationText, Mode=OneWay}"
+                             Severity="Success"
+                             IsClosable="False"
+                             HorizontalAlignment="Right"
+                             VerticalAlignment="Bottom"
+                             Margin="0,0,0,4" />
+                </Grid>
+            </StackPanel>
+        </Controls:PageBaseLayout.Body>
+        <Controls:PageBaseLayout.Footer>
+            <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" 
+                        HorizontalAlignment="Center" Margin="10"
+                        Visibility="{x:Bind ViewModel.ShowContent, Mode=OneWay}">
+                <Button Content="← Prev" Command="{x:Bind ViewModel.GoToPreviousPageCommand}" 
+                        Height="28" FontSize="12" Padding="10,2" />
+                <TextBlock VerticalAlignment="Center" FontSize="12"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+                    <Run Text="Page " />
+                    <Run Text="{x:Bind ViewModel.CurrentPage, Mode=OneWay}" />
+                    <Run Text=" of " />
+                    <Run Text="{x:Bind ViewModel.TotalPages, Mode=OneWay}" />
+                </TextBlock>
+                <Button Content="Next →" Command="{x:Bind ViewModel.GoToNextPageCommand}" 
+                        Height="28" FontSize="12" Padding="10,2" />
+            </StackPanel>
+        </Controls:PageBaseLayout.Footer>
+    </Controls:PageBaseLayout>
+</Page>
