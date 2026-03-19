@@ -1,0 +1,29 @@
+---
+description: WinUI 3 design approach and standard patterns
+globs: "**/*.xaml,**/*.xaml.cs"
+alwaysApply: false
+---
+
+# WinUI 3 Design and Patterns
+
+Always use the **WinUI 3 design approach and standard patterns**. Use ad-hoc or custom approaches only when the platform does not provide a standard or it is not applicable. When **CommunityToolkit.WinUI** (controls, behaviors, extensions) offers what you need, use it instead of custom implementations.
+
+## Controls and UX
+
+- Use **built-in WinUI 3 controls** and **CommunityToolkit.WinUI** controls when available (Microsoft.UI.Xaml.Controls): NavigationView, Button, TextBlock, TextBox, ItemsControl, ListView, ComboBox, ToggleSwitch, ProgressBar, etc. Do not reinvent with custom controls when a standard control exists.
+- Follow **Fluent Design** where applicable: appropriate use of Acrylic, Reveal, spacing, and typography. Align with Windows 11 style (rounded corners, padding) when targeting current OS.
+- **Navigation**: Use `NavigationView` with a `Frame` for page navigation; keep navigation logic in one place (e.g. MainWindow code-behind for Frame navigation as per project convention).
+
+## Resources and Theming
+
+- Put shared **styles and resources** in `Themes/Generic.xaml` (or app-level resource dict). Reference with `{StaticResource key}` or theme keys; avoid duplicating style definitions across pages.
+- Prefer **theme-aware** colors and brushes so light/dark and system theme work without extra code.
+
+## Accessibility and Robustness
+
+- Set **AutomationProperties.Name** (or equivalent) on interactive elements where the default name is not clear.
+- Prefer **keyboard and screen-reader friendly** patterns (focus order, logical tab order, meaningful names).
+
+## Summary
+
+Standard WinUI 3 first; custom only when necessary. Keep UI consistent with the platform and the rest of the app.

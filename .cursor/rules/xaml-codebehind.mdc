@@ -1,0 +1,39 @@
+---
+description: XAML and code-behind conventions for WinUI 3
+globs: **/*.xaml
+alwaysApply: false
+---
+
+# XAML and Code-Behind
+
+**WinUI 3 design approach**: Use WinUI 3 patterns and standard controls. Do not use ad-hoc or custom UI patterns unless the platform does not provide a standard or it is not applicable. Apply best practices and consistent syntax.
+
+## Code-behind (strict MVVM)
+
+- **No business logic** in code-behind. Only: get ViewModel from DI, `InitializeComponent()`, Loaded/Unloaded (and call `Dispose()` on Unloaded), and minimal event wiring that cannot be expressed as commands (e.g. syncing visibility with MainWindow).
+- **DataContext**: set or expose ViewModel as a property; bind all interactive behavior to ViewModel properties and **commands** (not click handlers that contain logic).
+- Use **converters** (in `Converters/`) or ViewModel properties for visibility/formatting; no logic in code-behind.
+
+## XAML
+
+- Use **WinUI 3** controls and namespaces (`Microsoft.UI.Xaml`, `Microsoft.UI.Xaml.Controls`). Prefer standard controls (Button, TextBlock, ItemsControl, NavigationView, etc.) and WinUI 3 styling.
+- **Binding first**: Prefer `x:Bind` (compiled, performant) or `Binding` to ViewModel; avoid setting properties from code-behind when binding can express it.
+- **Layout**: Use standard layout panels (Grid, StackPanel, RelativePanel) and WinUI 3 patterns; keep structure flat enough to be readable.
+- **Styles**: Prefer app theme in `Themes/Generic.xaml` or built-in styles; avoid inline styles for repeated patterns.
+- **Placement**: OverlayWindow/Window at app root; Pages under `Views/Pages/` or `Views/Controls/`.
+
+## Example
+
+```csharp
+// ✅ Code-behind: DI, Loaded/Unloaded, event wiring only
+public sealed partial class LivePage : Page
+{
+    public LiveViewModel ViewModel { get; }
+    public LivePage() {
+        ViewModel = (App.Current as App)!.Host.Services.GetService(typeof(LiveViewModel)) as LiveViewModel ?? throw new InvalidOperationException("...");
+        this.InitializeComponent();
+        this.Loaded += Page_Loaded;
+    }
+    private void Page_Unloaded(object sender, RoutedEventArgs e) { ViewModel.Dispose(); }
+}
+```

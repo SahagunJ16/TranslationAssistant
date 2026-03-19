@@ -1,0 +1,35 @@
+---
+description: TranslationAssistant architecture and layer boundaries
+alwaysApply: true
+---
+
+# Project Architecture
+
+TranslationAssistant is a **WinUI 3** desktop app with strict **layered architecture** and **dependency inversion**.
+
+- **WinUI 3 first**: Use WinUI 3 design approach and built-in patterns (controls, navigation, styling). Avoid ad-hoc or custom approaches unless the platform does not provide a standard or it is not applicable.
+- **CommunityToolkit when available**: Prefer CommunityToolkit.Mvvm and CommunityToolkit.WinUI.* (controls, behaviors, etc.) when they provide what you need; use their types and patterns instead of custom or ad-hoc implementations.
+- **Strict MVVM**: View logic stays in ViewModels; views are thin and data-driven. No business logic in code-behind or in views.
+
+## Layer Order (top → bottom)
+
+1. **TranslationAssistant** (Presentation) – Views, ViewModels, Navigation, OverlayWindow, DI bootstrap
+2. **TranslationAssistant.Application** – Abstractions (interfaces), orchestration services (pipeline, normalizer)
+3. **TranslationAssistant.Core** – Domain models, enums, result types, provider interface contract
+4. **TranslationAssistant.Infrastructure** – Concrete implementations (SQLite, diagnostics, config, providers)
+
+**Dependency direction:** Presentation → Application → Core ← Infrastructure. Core has no project references; Infrastructure references Core and implements Core/Application interfaces.
+
+## Rules
+
+- **UI must not contain business logic** – Code-behind only wires events to ViewModels.
+- **ViewModels orchestrate services only** – No direct DB or provider access; use Application/Core abstractions.
+- **Core** contains models and contracts only; no implementation.
+- **Infrastructure** implements Core/Application interfaces; no UI or ViewModel references.
+- **No SQL in ViewModels** – Persistence is behind `IHistoryService` and similar abstractions.
+- **No provider calls from Views** – All translation/capture goes through injected services.
+
+## Tech Stack
+
+- .NET 8, WinUI 3 (Windows App SDK), CommunityToolkit.Mvvm, Microsoft.Extensions.Hosting, EF Core + SQLite.
+- Use **TranslationAssistant.*** naming for projects/namespaces (not LiveCaptionsTranslator.*).
