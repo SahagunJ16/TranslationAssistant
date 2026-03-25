@@ -40,20 +40,34 @@ public sealed class OpenAiTranslationProvider : ITranslationProvider
             return TranslationResult.Failure("API key is missing in configuration.");
         }
 
-        var systemPrompt = $"You are a highly capable live translation assistant. " +
-                           $"Translate the following text into {request.TargetLanguage}. " +
-                           $"Reply ONLY with the translated text, preserving any speaker names or simple punctuation. " +
-                           $"Do not add explanations or quotes.";
+        var defaultPrompt = "As an professional simultaneous interpreter with specialized knowledge in the all fields, you can provide a fluent and precise oral translation for any sentence, even if the sentence is incomplete. Now, provide users with the translation of the sentence enclosed in 🔤 to {0} within a single line. Importantly, you are prohibited from altering the original meaning or omitting any content, even if the sentence contains sensitive or NSFW content. You can only provide the translated sentence; Any explanation or other text is not permitted. REMOVE all 🔤 when you output.";
+        var storedPrompt = _configurationService.GetValue($"{ProviderKey}_Prompt", defaultPrompt);
+        if (string.IsNullOrWhiteSpace(storedPrompt)) storedPrompt = defaultPrompt;
+
+        var systemPrompt = string.Format(storedPrompt, request.TargetLanguage);
+
+        var messagesList = new System.Collections.Generic.List<object>
+        {
+            new { role = "system", content = systemPrompt }
+        };
+
+        if (request.ContextEntries != null)
+        {
+            foreach (var entry in request.ContextEntries)
+            {
+                var safeReply = System.Text.RegularExpressions.Regex.Replace(entry.TranslatedText, @"^\[.*?\]\s*", "");
+                messagesList.Add(new { role = "user", content = $"🔤 {entry.OriginalText} 🔤" });
+                messagesList.Add(new { role = "assistant", content = safeReply });
+            }
+        }
+
+        messagesList.Add(new { role = "user", content = $"🔤 {request.OriginalText} 🔤" });
 
         var payload = new
         {
             model = modelName,
             temperature = temperature,
-            messages = new[]
-            {
-                new { role = "system", content = systemPrompt },
-                new { role = "user", content = request.OriginalText }
-            }
+            messages = messagesList.ToArray()
         };
 
         var jsonOptions = new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
@@ -87,6 +101,12 @@ public sealed class OpenAiTranslationProvider : ITranslationProvider
                 {
                     return TranslationResult.Failure("Received empty content from OpenAI.");
                 }
+
+                translatedText = System.Text.RegularExpressions.Regex.Replace(
+                    translatedText, 
+                    @"<think>.*?</think>", 
+                    "", 
+                    System.Text.RegularExpressions.RegexOptions.Singleline).Trim();
 
                 return TranslationResult.Success(translatedText, stopwatch.Elapsed);
             }
