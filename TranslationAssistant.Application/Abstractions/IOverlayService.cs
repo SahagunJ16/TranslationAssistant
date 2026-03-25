@@ -12,7 +12,7 @@ public interface IOverlayService
     void Show();
     void Hide();
     bool IsVisible { get; }
-    void UpdateTranslation(string translatedText);
+    void UpdateTranslation(string originalText, string translatedText);
 
     /// <summary>Raised when the overlay requests to be closed by the user.</summary>
     event EventHandler? CloseRequested;
