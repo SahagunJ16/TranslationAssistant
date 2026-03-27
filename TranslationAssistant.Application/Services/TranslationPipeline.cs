@@ -9,6 +9,7 @@ using TranslationAssistant.Application.Abstractions;
 using TranslationAssistant.Core.Interfaces;
 using TranslationAssistant.Core.Models;
 using TranslationAssistant.Core.Results;
+using TranslationAssistant.Core.Utils;
 
 namespace TranslationAssistant.Application.Services;
 
@@ -19,16 +20,26 @@ public sealed partial class TranslationPipeline : ObservableObject, ITranslation
     private readonly IConfigurationService _configuration;
     private readonly IHistoryService _historyService;
     private readonly IDiagnosticsService _diagnostics;
+    private readonly ISessionService _sessionService;
 
     private Channel<string>? _captionChannel;
     private Task? _processingTask;
     private CancellationTokenSource? _pipelineCts;
-    private CancellationTokenSource? _activeJobCts;
     private SynchronizationContext? _syncContext;
     
-    private string _lastProcessedText = string.Empty;
-    private string _lastTranslatedText = string.Empty;
+    private readonly TranslationTaskQueue _taskQueue;
+    private int _syncCount = 0;
 
+    /// <summary>
+    /// Last source string we sent to <see cref="DispatchTranslation"/>. Used to avoid re-calling the API on
+    /// idle timeouts when Live Captions has not produced new text (same string would still incur cost and LLM variance).
+    /// </summary>
+    private string _lastDispatchedOriginal = string.Empty;
+
+    // Memory to handle IsOverwrite properly across task completion
+    private string _activeOriginalText = string.Empty;
+    private string _lastTranslatedText = string.Empty;
+    
     [ObservableProperty]
     private bool _isRunning;
 
@@ -42,10 +53,13 @@ public sealed partial class TranslationPipeline : ObservableObject, ITranslation
     private DateTime? _lastCaptionTimestamp;
 
     [ObservableProperty]
-    private string _activeOriginalText = string.Empty;
-
-    [ObservableProperty]
     private string _activeTranslatedText = string.Empty;
+
+    public string ActiveOriginalText
+    {
+        get => _activeOriginalText;
+        private set => SetProperty(ref _activeOriginalText, value);
+    }
 
     public event EventHandler<string>? TranslationCompleted;
 
@@ -54,13 +68,18 @@ public sealed partial class TranslationPipeline : ObservableObject, ITranslation
         IEnumerable<ITranslationProvider> providers,
         IConfigurationService configuration,
         IHistoryService historyService,
-        IDiagnosticsService diagnostics)
+        IDiagnosticsService diagnostics,
+        ISessionService sessionService)
     {
         _normalizer = normalizer;
         _providers = providers;
         _configuration = configuration;
         _historyService = historyService;
         _diagnostics = diagnostics;
+        _sessionService = sessionService;
+
+        _taskQueue = new TranslationTaskQueue();
+        _taskQueue.OnTranslationFinishedAsync += HandleTranslationFinishedAsync;
     }
 
     public void Start()
@@ -68,7 +87,6 @@ public sealed partial class TranslationPipeline : ObservableObject, ITranslation
         if (IsRunning) return;
 
         _syncContext = SynchronizationContext.Current;
-
         _pipelineCts = new CancellationTokenSource();
         _captionChannel = Channel.CreateBounded<string>(new BoundedChannelOptions(10000)
         {
@@ -77,6 +95,8 @@ public sealed partial class TranslationPipeline : ObservableObject, ITranslation
             SingleWriter = false
         });
 
+        _syncCount = 0;
+        _lastDispatchedOriginal = string.Empty;
         _processingTask = Task.Run(() => ProcessLoopAsync(_pipelineCts.Token));
         IsRunning = true;
         _diagnostics.LogInformation("Pipeline worker started.");
@@ -88,8 +108,8 @@ public sealed partial class TranslationPipeline : ObservableObject, ITranslation
 
         _pipelineCts?.Cancel();
         _captionChannel?.Writer.Complete();
-        _activeJobCts?.Cancel();
 
+        _lastDispatchedOriginal = string.Empty;
         IsRunning = false;
         QueueLength = 0;
         _diagnostics.LogInformation("Pipeline stopped.");
@@ -98,15 +118,10 @@ public sealed partial class TranslationPipeline : ObservableObject, ITranslation
     public void EnqueueCaption(string text)
     {
         if (!IsRunning || _captionChannel == null)
-        {
-            _diagnostics.LogWarning("Cannot enqueue: Pipeline is not running.");
             return;
-        }
 
         if (_captionChannel.Writer.TryWrite(text))
-        {
             QueueLength = _captionChannel.Reader.Count;
-        }
     }
 
     private async Task ProcessLoopAsync(CancellationToken token)
@@ -117,11 +132,13 @@ public sealed partial class TranslationPipeline : ObservableObject, ITranslation
         {
             while (!token.IsCancellationRequested)
             {
+                int maxIdleInterval = _configuration.GetValue("MaxIdleInterval", 50); // 50 loops * 25ms = 1250ms
+                int maxSyncInterval = _configuration.GetValue("MaxSyncInterval", 3);
+                
                 using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(token);
                 if (!string.IsNullOrEmpty(ActiveOriginalText))
                 {
-                    // Triggers finalization if no new caption text arrives within 2 seconds
-                    timeoutCts.CancelAfter(TimeSpan.FromSeconds(2.0));
+                    timeoutCts.CancelAfter(TimeSpan.FromMilliseconds(maxIdleInterval * 25));
                 }
 
                 string captionText = string.Empty;
@@ -137,12 +154,15 @@ public sealed partial class TranslationPipeline : ObservableObject, ITranslation
                     isIdleFlush = true;
                 }
 
-                // --- Idle flush: finalize current entry without re-translating ---
                 if (isIdleFlush)
                 {
-                    if (!string.IsNullOrEmpty(ActiveOriginalText))
+                    // Speaker paused / no new captions: optionally flush once per stable source string.
+                    // Without this check, the idle timeout (~MaxIdleInterval*25ms) re-dispatches forever for the
+                    // same text → repeated API calls and drifting translations for identical source.
+                    if (!string.IsNullOrEmpty(ActiveOriginalText) &&
+                        !string.Equals(ActiveOriginalText, _lastDispatchedOriginal, StringComparison.Ordinal))
                     {
-                        await FinalizeCurrentCaptionAsync();
+                        DispatchTranslation(ActiveOriginalText, isEOS: false);
                     }
                     continue;
                 }
@@ -156,7 +176,7 @@ public sealed partial class TranslationPipeline : ObservableObject, ITranslation
                     LastCaptionTimestamp = currentTs;
                 }, null);
 
-                // Drain channel for fast-forwarding
+                // Drain queue
                 while (_captionChannel.Reader.TryRead(out var newerCaption))
                 {
                     captionText = newerCaption;
@@ -169,108 +189,136 @@ public sealed partial class TranslationPipeline : ObservableObject, ITranslation
                     }, null);
                 }
 
-                string textToTranslate = _normalizer.Normalize(captionText);
-
-                if (string.IsNullOrWhiteSpace(textToTranslate))
+                string normalizedText = _normalizer.Normalize(captionText);
+                if (string.IsNullOrWhiteSpace(normalizedText)) continue;
+                
+                // Similar to original caption extraction:
+                // Only consider the last segment (after the last punctuation of earlier segments)
+                // For simplicity in core, let's assume `normalizedText` is indeed the active segment.
+                
+                if (string.Equals(ActiveOriginalText, normalizedText, StringComparison.Ordinal))
                 {
-                    continue;
+                    continue; // Idle count naturally handled by the timeout above
+                }
+                
+                _syncContext?.Post(_ => ActiveOriginalText = normalizedText, null);
+
+                bool isEOS = TextUtil.PUNC_EOS.Any(p => normalizedText.EndsWith(p));
+
+                if (isEOS)
+                {
+                    _syncCount = 0;
+                    DispatchTranslation(ActiveOriginalText, isEOS: true);
+                }
+                else if (normalizedText.Length >= TextUtil.SHORT_THRESHOLD)
+                {
+                    _syncCount++;
                 }
 
-                bool textChanged = !_normalizer.IsDuplicate(_lastProcessedText, textToTranslate);
-
-                if (!textChanged)
+                if (_syncCount > maxSyncInterval)
                 {
-                    continue; // Skip re-translating the exact same text
-                }
-
-                var activeProviderKey = _configuration.GetValue("ActiveProvider", "OpenAI");
-                var provider = _providers.FirstOrDefault(p => p.ProviderKey == activeProviderKey);
-
-                if (provider == null) continue;
-
-                _lastProcessedText = textToTranslate;
-                _activeJobCts?.Cancel();
-                _activeJobCts?.Dispose();
-                _activeJobCts = CancellationTokenSource.CreateLinkedTokenSource(token);
-
-                try
-                {
-                    var request = new TranslationRequest
-                    {
-                        OriginalText = textToTranslate,
-                        SourceLanguage = _configuration.GetValue("SourceLanguage", "ja"),
-                        TargetLanguage = _configuration.GetValue("TargetLanguage", "en")
-                    };
-
-                    _syncContext?.Post(_ => 
-                    {
-                        ActiveOriginalText = textToTranslate;
-                    }, null);
-
-                    var result = await provider.TranslateAsync(request, _activeJobCts.Token);
-
-                    if (result.IsSuccess)
-                    {
-                        _lastTranslatedText = result.TranslatedText;
-                        _syncContext?.Post(_ => 
-                        {
-                            ProcessedCount++;
-                            ActiveTranslatedText = result.TranslatedText;
-                        }, null);
-                        
-                        TranslationCompleted?.Invoke(this, _lastTranslatedText);
-                        
-                        // If EOS detected, finalize: save to DB and clear active memory so next sentence gets a new entry
-                        if (_normalizer.HasEndOfSentence(textToTranslate))
-                        {
-                            await FinalizeCurrentCaptionAsync();
-                        }
-                    }
-                    else 
-                    {
-                        _diagnostics.LogWarning($"Translation failed: {result.ErrorMessage}");
-                    }
-                }
-                catch (OperationCanceledException)
-                {
-                    continue; 
-                }
-                catch (Exception ex)
-                {
-                    _diagnostics.LogError("Pipeline worker exception.", ex);
+                    _syncCount = 0;
+                    DispatchTranslation(ActiveOriginalText, isEOS: false);
                 }
             }
         }
-        catch (OperationCanceledException)
-        {
-            // Expected on stop
-        }
+        catch (OperationCanceledException) {}
         catch (Exception ex)
         {
-            _diagnostics.LogError("Fatal error in ProcessLoopAsync: Loop crushed.", ex);
+            _diagnostics.LogError("Fatal error in ProcessLoopAsync", ex);
         }
     }
 
-    private async Task FinalizeCurrentCaptionAsync()
+    private void DispatchTranslation(string textToTranslate, bool isEOS)
     {
-        string original = ActiveOriginalText;
-        string translated = ActiveTranslatedText;
+        var activeProviderKey = _configuration.GetValue("ActiveProvider", "OpenAI");
+        var provider = _providers.FirstOrDefault(p => p.ProviderKey == activeProviderKey);
+        
+        if (provider == null || string.IsNullOrWhiteSpace(textToTranslate)) return;
 
-        if (string.IsNullOrWhiteSpace(original) || string.IsNullOrWhiteSpace(translated))
-            return;
+        _lastDispatchedOriginal = textToTranslate;
+
+        var sourceLang = _configuration.GetValue("SourceLanguage", "ja");
+        var targetLang = _configuration.GetValue("TargetLanguage", "en");
+
+        _taskQueue.Enqueue(async (ct) =>
+        {
+            var contextEntries = new List<(string OriginalText, string TranslatedText)>();
+
+            bool contextAware = _configuration.GetValue("ContextAware", false);
+            int numContexts = _configuration.GetValue("NumContexts", 2);
+
+            if (contextAware && numContexts > 0)
+            {
+                var currentSessionId = _sessionService.CurrentSessionId;
+                // Filter by current session ONLY when context-aware is enabled
+                var history = await _historyService.GetHistoryAsync(currentSessionId, 0, numContexts);
+                var validHistory = history
+                    .Where(h => !h.TranslatedText.Contains("[ERROR]") && !h.TranslatedText.Contains("[WARNING]"))
+                    .OrderBy(h => h.Timestamp)
+                    .Select(h => (h.OriginalText, h.TranslatedText))
+                    .ToList();
+                
+                contextEntries.AddRange(validHistory);
+            }
+
+            var request = new TranslationRequest
+            {
+                OriginalText = textToTranslate,
+                SourceLanguage = sourceLang,
+                TargetLanguage = targetLang,
+                ContextEntries = contextEntries
+            };
+
+            var result = await provider.TranslateAsync(request, ct);
+            if (result.IsSuccess)
+                return (result.TranslatedText, isEOS);
+            
+            return ($"[ERROR] {result.ErrorMessage}", isEOS);
+            
+        }, textToTranslate);
+    }
+
+    private async Task<bool> HandleTranslationFinishedAsync(string original, string translated, bool isChoke)
+    {
+        _lastTranslatedText = translated;
+        _syncContext?.Post(_ => 
+        {
+            ProcessedCount++;
+            ActiveTranslatedText = translated;
+        }, null);
+        
+        TranslationCompleted?.Invoke(this, translated);
+
+        var activeProviderKey = _configuration.GetValue("ActiveProvider", "OpenAI");
+        var targetLang = _configuration.GetValue("TargetLanguage", "en");
 
         try
         {
-            var activeProviderKey = _configuration.GetValue("ActiveProvider", "OpenAI");
-            var targetLang = _configuration.GetValue("TargetLanguage", "en");
-
-            // Deduplication logic
-            var latestEntry = await _historyService.GetLatestHistoryEntryAsync();
-            if (latestEntry != null && IsDuplicateOrOverlap(original, latestEntry.OriginalText))
+            var currentSessionId = _sessionService.CurrentSessionId;
+            if (currentSessionId == null)
             {
-                // It's a progressive duplicate or overlap, update the last row directly.
+                _diagnostics.LogWarning("No active session; translation not saved.");
+                return true;
+            }
+
+            var latestEntry = await _historyService.GetLatestHistoryEntryAsync(currentSessionId);
+            bool isOverwrite = false;
+
+            if (latestEntry != null)
+            {
+                double sim = TextUtil.Similarity(original, latestEntry.OriginalText);
+                if (sim > TextUtil.SIM_THRESHOLD || original.StartsWith(latestEntry.OriginalText))
+                {
+                    isOverwrite = true;
+                }
+            }
+
+            if (isOverwrite && latestEntry != null)
+            {
                 await _historyService.UpsertTranslationAsync(
                     latestEntry.Id,
+                    currentSessionId.Value,
                     original,
                     translated,
                     targetLang,
@@ -278,65 +326,38 @@ public sealed partial class TranslationPipeline : ObservableObject, ITranslation
             }
             else
             {
-                // New distinct row
                 await _historyService.UpsertTranslationAsync(
                     Guid.NewGuid(),
+                    currentSessionId.Value,
                     original,
                     translated,
                     targetLang,
                     activeProviderKey);
             }
+            
+            if (isChoke)
+            {
+                // Clear dispatch memory on the pipeline side immediately so idle loop cannot repeat-send.
+                _lastDispatchedOriginal = string.Empty;
+                // Sequence finished, reset state so the next word starts a new row.
+                _syncContext?.Post(_ =>
+                {
+                    ActiveOriginalText = string.Empty;
+                    ActiveTranslatedText = string.Empty;
+                }, null);
+            }
         }
         catch (Exception ex)
         {
-            _diagnostics.LogError("Failed to save finalized caption to DB.", ex);
+            _diagnostics.LogError("Failed to log translation to history.", ex);
         }
-        
-        // Reset state so consecutive incoming sentences start fresh UI
-        _syncContext?.Post(_ => 
-        {
-            ActiveOriginalText = string.Empty;
-            ActiveTranslatedText = string.Empty;
-        }, null);
-        _lastProcessedText = string.Empty;
-        _lastTranslatedText = string.Empty;
-    }
 
-    private bool IsDuplicateOrOverlap(string a, string b)
-    {
-        if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b)) return false;
-        
-        // Start from trimming
-        string ta = a.Trim();
-        string tb = b.Trim();
-
-        // Exact match or Prefix containment
-        if (ta.StartsWith(tb, StringComparison.OrdinalIgnoreCase) || 
-            tb.StartsWith(ta, StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        // Similarity match (> 80% overlap like the reference app)
-        int minLen = Math.Min(ta.Length, tb.Length);
-        if (minLen < 3) return false;
-
-        string subA = ta.Substring(0, minLen);
-        string subB = tb.Substring(0, minLen);
-        
-        int matchCount = 0;
-        for (int i = 0; i < minLen; i++)
-        {
-            if (subA[i] == subB[i]) matchCount++;
-        }
-        if ((double)matchCount / minLen > 0.8)
-            return true;
-
-        return false;
+        return true;
     }
 
     public void Dispose()
     {
         Stop();
         _pipelineCts?.Dispose();
-        _activeJobCts?.Dispose();
     }
 }
