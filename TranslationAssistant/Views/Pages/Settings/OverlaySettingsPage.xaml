@@ -1,0 +1,101 @@
+<Page
+    x:Class="TranslationAssistant.Views.Pages.Settings.OverlaySettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    
+    xmlns:local="using:TranslationAssistant.Views.Pages.Settings"
+    xmlns:ViewModels="using:TranslationAssistant.ViewModels"
+    xmlns:DevWinUI="using:DevWinUI"
+    xmlns:Helpers="using:TranslationAssistant.Helpers"
+    
+    Helpers:Shell.HeaderTitle="Settings | Overlay">
+    
+    <ScrollView VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
+        <Grid Padding="24,0,24,0" Margin="0,0,0,40" MaxWidth="{StaticResource ContentMaxWidth}" HorizontalAlignment="Stretch">
+            <StackPanel Spacing="16">
+                
+                <!-- Appearance -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Appearance" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,0,6" />
+                    
+                    <DevWinUI:SettingsCard Header="Font Size">
+                        <DevWinUI:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8EE;" />
+                        </DevWinUI:SettingsCard.HeaderIcon>
+                        <Slider Width="200" Minimum="12" Maximum="64" StepFrequency="0.5" Value="{x:Bind ViewModel.Overlay.FontSize, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </DevWinUI:SettingsCard>
+                    
+                    <DevWinUI:SettingsCard Header="Background Opacity" Description="Adjust how transparent the overlay background is.">
+                        <DevWinUI:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE91B;" />
+                        </DevWinUI:SettingsCard.HeaderIcon>
+                        <Slider Width="200" Minimum="0.10" Maximum="1.0" StepFrequency="0.05" Value="{x:Bind ViewModel.OverlayOpacity, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </DevWinUI:SettingsCard>
+                    
+                    <DevWinUI:SettingsCard Header="Background Color" Description="Choose a tint for the overlay. The text color will automatically adjust for readability.">
+                        <DevWinUI:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE790;" />
+                        </DevWinUI:SettingsCard.HeaderIcon>
+                        <ComboBox Width="150" SelectedItem="{x:Bind ViewModel.OverlayBackgroundColor, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                            <x:String>Black</x:String>
+                            <x:String>White</x:String>
+                            <x:String>Teal</x:String>
+                            <x:String>Red</x:String>
+                            <x:String>Yellow</x:String>
+                            <x:String>Green</x:String>
+                            <x:String>Blue</x:String>
+                        </ComboBox>
+                    </DevWinUI:SettingsCard>
+                    
+                    <DevWinUI:SettingsCard Header="Show Original Text" Description="Display the original captured speech alongside the translation.">
+                        <DevWinUI:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8F2;" />
+                        </DevWinUI:SettingsCard.HeaderIcon>
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.Overlay.ShowOriginal, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </DevWinUI:SettingsCard>
+                </StackPanel>
+                
+                <!-- Behavior -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Behavior" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,0,6" />
+                    
+                    <DevWinUI:SettingsCard Header="Always On Top">
+                        <DevWinUI:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8A7;" />
+                        </DevWinUI:SettingsCard.HeaderIcon>
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.Overlay.IsTopmost, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </DevWinUI:SettingsCard>
+                    
+                    <DevWinUI:SettingsCard Header="Click-Through (Ignore Mouse)" Description="Prevents the mouse from interacting with the overlay window. Must be toggled off from here.">
+                        <DevWinUI:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE962;" />
+                        </DevWinUI:SettingsCard.HeaderIcon>
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.Overlay.ClickThroughEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </DevWinUI:SettingsCard>
+                    
+                    <DevWinUI:SettingsCard Header="Dock Mode" Description="Snap the overlay to the top or bottom of your primary screen.">
+                        <DevWinUI:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8FE;" />
+                        </DevWinUI:SettingsCard.HeaderIcon>
+                        <ComboBox Width="150" SelectedItem="{x:Bind ViewModel.Overlay.DockMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                            <x:String>None</x:String>
+                            <x:String>Top</x:String>
+                            <x:String>Bottom</x:String>
+                        </ComboBox>
+                    </DevWinUI:SettingsCard>
+                    
+                    <DevWinUI:SettingsCard Header="Dock Margin" Description="Vertical space (in pixels) to offset from the screen edge.">
+                        <DevWinUI:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE1D5;" />
+                        </DevWinUI:SettingsCard.HeaderIcon>
+                        <NumberBox Width="150" Minimum="0" Maximum="500" SpinButtonPlacementMode="Inline" Value="{x:Bind ViewModel.Overlay.DockMargin, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </DevWinUI:SettingsCard>
+                </StackPanel>
+                
+            </StackPanel>
+        </Grid>
+    </ScrollView>
+</Page>
