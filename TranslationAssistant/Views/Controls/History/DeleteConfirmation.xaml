@@ -1,0 +1,72 @@
+<UserControl
+    x:Class="TranslationAssistant.Views.Controls.History.DeleteConfirmation"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ViewModels="using:TranslationAssistant.ViewModels"
+    mc:Ignorable="d"
+    MaxWidth="350">
+
+    <StackPanel Spacing="16">
+
+        <!-- Warning -->
+        <InfoBar IsOpen="True"
+                 IsClosable="False"
+                 Severity="Warning"
+                 Title="Warning"
+                 Message="Deleted history entries are permanently removed and cannot be recovered." />
+
+        <!-- Session selector -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Session"
+                       Style="{ThemeResource BodyStrongTextBlockStyle}" />
+            <ComboBox x:Name="SessionSelector"
+                      HorizontalAlignment="Stretch"
+                      ItemsSource="{x:Bind AvailableSessionsInternal, Mode=OneWay}"
+                      SelectedValuePath="Id"
+                      DisplayMemberPath="DisplayName"
+                      SelectedIndex="0" />
+        </StackPanel>
+
+        <!-- Range selector -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Time range"
+                       Style="{ThemeResource BodyStrongTextBlockStyle}" />
+            <ComboBox x:Name="TimeRangeOptions"
+                      HorizontalAlignment="Stretch"
+                      SelectedIndex="1"
+                      SelectionChanged="TimeRangeOptions_SelectionChanged">
+                <ComboBoxItem Content="Last Hour"     Tag="LastHour" />
+                <ComboBoxItem Content="Last 24 Hours" Tag="Last24Hours" />
+                <ComboBoxItem Content="Last 7 Days"   Tag="Last7Days" />
+                <ComboBoxItem Content="Last 4 Weeks"  Tag="Last4Weeks" />
+                <ComboBoxItem Content="Custom Range"  Tag="CustomRange" />
+                <ComboBoxItem Content="All Time"      Tag="AllTime" />
+            </ComboBox>
+        </StackPanel>
+
+        <!-- Custom date range (shown only when Custom Range is selected) -->
+        <StackPanel x:Name="CustomRangePanel"
+                    Spacing="8"
+                    Visibility="Collapsed">
+            <CalendarDatePicker x:Name="CustomStartDate"
+                                Header="Start Date"
+                                PlaceholderText="Select start date"
+                                HorizontalAlignment="Stretch"
+                                DateFormat="{}{year.full}-{month.integer(2)}-{day.integer(2)}" />
+            <CalendarDatePicker x:Name="CustomEndDate"
+                                Header="End Date"
+                                PlaceholderText="Select end date"
+                                HorizontalAlignment="Stretch"
+                                DateFormat="{}{year.full}-{month.integer(2)}-{day.integer(2)}" />
+        </StackPanel>
+
+        <!-- Validation feedback -->
+        <InfoBar x:Name="ValidationMessage"
+                 IsOpen="False"
+                 IsClosable="False"
+                 Severity="Error" />
+
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,268 @@
+<Page
+    x:Class="TranslationAssistant.Views.Pages.History.HistoryPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    
+    xmlns:local="using:TranslationAssistant.Views.Pages"
+    xmlns:ViewModels="using:TranslationAssistant.ViewModels"
+    xmlns:Controls="using:TranslationAssistant.Views.Controls"
+    xmlns:DevWinUI="using:DevWinUI"
+
+    Loaded="Page_Loaded"
+    Unloaded="Page_Unloaded"
+    xmlns:Helpers="using:TranslationAssistant.Helpers"
+    Helpers:Shell.HeaderTitle="Translation History"
+>
+    <Page.Resources>
+        <CollectionViewSource x:Name="GroupedCVS" IsSourceGrouped="True" />
+
+        <DataTemplate x:Key="HistoryEntryTemplate" x:DataType="ViewModels:HistoryEntryViewModel">
+            <Controls:TranslationCardControl
+                OriginalText="{x:Bind OriginalText, Mode=OneWay}"
+                TranslatedText="{x:Bind TranslatedText, Mode=OneWay}"
+                OriginalTextStyle="{StaticResource CaptionTextBlockStyle}"
+                TranslatedTextStyle="{StaticResource BodyTextBlockStyle}"
+                TargetLanguage="{x:Bind TargetLanguageDisplayName, Mode=OneWay}"
+                ApiName="{x:Bind Entry.ApiName, Mode=OneWay}"
+                Timestamp="{x:Bind FormattedTimestamp, Mode=OneWay}" />
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid Padding="24,0,24,0" Margin="0,0,0,40" MaxWidth="{StaticResource ContentMaxWidth}" HorizontalAlignment="Stretch">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Search Bar / Subheader previously -->
+        <StackPanel Grid.Row="0" Spacing="12" Margin="0,0,0,16">
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <AutoSuggestBox
+                    Grid.Column="0"
+                    PlaceholderText="Search"
+                    Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    HorizontalAlignment="Left"
+                    QueryIcon="Find"
+                    QuerySubmitted="SearchBox_QuerySubmitted"
+                    MinWidth="400"
+                    MaxWidth="600" />
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                    <ToggleButton VerticalAlignment="Stretch"
+                                  IsChecked="{x:Bind ViewModel.IsFilterPanelOpen, Mode=TwoWay}">
+                        <ToggleButton.Content>
+                            <Grid>
+                                <FontIcon Glyph="&#xE71C;" FontSize="14" />
+                                <InfoBadge Value="{x:Bind ViewModel.ActiveFilterCount, Mode=OneWay}"
+                                           Visibility="{x:Bind ViewModel.HasActiveFilters, Mode=OneWay}"
+                                           HorizontalAlignment="Right"
+                                           VerticalAlignment="Top"
+                                           Margin="0,-8,-8,0" />
+                            </Grid>
+                        </ToggleButton.Content>
+                        <ToolTipService.ToolTip>
+                            <ToolTip Content="Filter" />
+                        </ToolTipService.ToolTip>
+                    </ToggleButton>
+                    <Button VerticalAlignment="Stretch"
+                            Command="{x:Bind ViewModel.ApplyFiltersCommand}"
+                            ToolTipService.ToolTip="Refresh">
+                        <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                    </Button>
+                    <Button VerticalAlignment="Stretch"
+                            Click="OnExportClicked"
+                            ToolTipService.ToolTip="Export to CSV">
+                        <FontIcon Glyph="&#xE896;" FontSize="14" />
+                    </Button>
+                    <Button VerticalAlignment="Stretch"
+                            Click="OnClearHistoryClicked"
+                            ToolTipService.ToolTip="Clear History">
+                        <FontIcon Glyph="&#xE74D;" FontSize="14"
+                                  Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- Filter Panel -->
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="16"
+                    Visibility="{x:Bind ViewModel.FilterPanelVisibility, Mode=OneWay}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Filters" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    
+                    <!-- Quick Date Filters -->
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Quick Filters" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <Button Content="Today" 
+                                    Command="{x:Bind ViewModel.SetFilterTodayCommand}"
+                                    Style="{StaticResource AccentButtonStyle}"
+                                    FontSize="12"
+                                    Padding="8,4" />
+                            <Button Content="Last 7 Days" 
+                                    Command="{x:Bind ViewModel.SetFilterLast7DaysCommand}"
+                                    Style="{StaticResource AccentButtonStyle}"
+                                    FontSize="12"
+                                    Padding="8,4" />
+                            <Button Content="Last 30 Days" 
+                                    Command="{x:Bind ViewModel.SetFilterLast30DaysCommand}"
+                                    Style="{StaticResource AccentButtonStyle}"
+                                    FontSize="12"
+                                    Padding="8,4" />
+                            <Button Content="This Month" 
+                                    Command="{x:Bind ViewModel.SetFilterThisMonthCommand}"
+                                    Style="{StaticResource AccentButtonStyle}"
+                                    FontSize="12"
+                                    Padding="8,4" />
+                        </StackPanel>
+                    </StackPanel>
+                    
+                    <Grid ColumnSpacing="12" RowSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        
+                        <!-- Session Filter -->
+                        <ComboBox Grid.Column="0" Grid.Row="0"
+                                  Header="Session"
+                                  ItemsSource="{x:Bind ViewModel.AvailableSessions, Mode=OneWay}"
+                                  SelectedValue="{x:Bind ViewModel.SelectedSessionId, Mode=TwoWay}"
+                                  SelectedValuePath="Id"
+                                  DisplayMemberPath="DisplayName"
+                                  HorizontalAlignment="Stretch" />
+                        
+                        <!-- Start Date -->
+                        <CalendarDatePicker Grid.Column="1" Grid.Row="0"
+                                            Header="Start Date"
+                                            Date="{x:Bind ViewModel.FilterStartDate, Mode=TwoWay}"
+                                            HorizontalAlignment="Stretch" />
+                        
+                        <!-- End Date -->
+                        <CalendarDatePicker Grid.Column="2" Grid.Row="0"
+                                            Header="End Date"
+                                            Date="{x:Bind ViewModel.FilterEndDate, Mode=TwoWay}"
+                                            HorizontalAlignment="Stretch" />
+                        
+                        <!-- Items Per Page -->
+                        <ComboBox Grid.Column="0" Grid.Row="1"
+                                  x:Name="PageSizeComboBox"
+                                  Header="Items Per Page"
+                                  SelectionChanged="PageSizeComboBox_SelectionChanged"
+                                  HorizontalAlignment="Stretch">
+                            <ComboBoxItem Content="50" Tag="50" />
+                            <ComboBoxItem Content="100" Tag="100" IsSelected="True" />
+                            <ComboBoxItem Content="200" Tag="200" />
+                            <ComboBoxItem Content="500" Tag="500" />
+                        </ComboBox>
+                    </Grid>
+                    
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Apply" 
+                                Command="{x:Bind ViewModel.ApplyFiltersCommand}"
+                                Style="{StaticResource AccentButtonStyle}" />
+                        <Button Content="Clear" 
+                                Command="{x:Bind ViewModel.ClearFiltersCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <ListView Grid.Row="1"
+                          x:Name="HistoryListView"
+                          ItemsSource="{x:Bind GroupedCVS.View}"
+                          SelectionMode="None"
+                          ItemTemplate="{StaticResource HistoryEntryTemplate}"
+                          Visibility="{x:Bind ViewModel.ShowContent, Mode=OneWay}">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Margin" Value="0,1" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.HeaderContainerStyle>
+                                <Style TargetType="ListViewHeaderItem">
+                                    <Setter Property="MinHeight" Value="0" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListViewHeaderItem">
+                                                <ContentPresenter Content="{TemplateBinding Content}" />
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </GroupStyle.HeaderContainerStyle>
+                            <GroupStyle.HeaderTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Key}" Margin="0,8" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </ListView.GroupStyle>
+                </ListView>
+
+                <!-- Empty State -->
+                <StackPanel Grid.Row="1"
+                            VerticalAlignment="Center"
+                            HorizontalAlignment="Center"
+                            Spacing="8"
+                            Visibility="{x:Bind ViewModel.ShowEmptyState, Mode=OneWay}">
+                    <FontIcon Glyph="&#xE81C;" FontSize="36"
+                              Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                              HorizontalAlignment="Center" />
+                    <TextBlock Text="{x:Bind ViewModel.EmptyStateTitle, Mode=OneWay}"
+                               FontSize="14"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               HorizontalAlignment="Center" />
+                    <TextBlock Text="{x:Bind ViewModel.EmptyStateMessage, Mode=OneWay}"
+                               FontSize="12"
+                               Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                               HorizontalAlignment="Center"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center"
+                               MaxWidth="320" />
+                </StackPanel>
+
+                <!-- Copy notification -->
+                <InfoBar Grid.Row="1"
+                         IsOpen="{x:Bind ViewModel.ShowCopyNotification, Mode=OneWay}"
+                         Message="{x:Bind ViewModel.CopyNotificationText, Mode=OneWay}"
+                         Severity="Success"
+                         IsClosable="False"
+                         HorizontalAlignment="Right"
+                         VerticalAlignment="Bottom"
+                         Margin="0,0,0,4" />
+
+            <!-- Result Count and Pagination -->
+            <StackPanel Grid.Row="2" Spacing="8" Visibility="{x:Bind ViewModel.ShowContent, Mode=OneWay}">
+                <TextBlock Text="{x:Bind ViewModel.ResultCountText, Mode=OneWay}"
+                           HorizontalAlignment="Center"
+                           FontSize="12"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                
+                <DevWinUI:PagerControl HorizontalAlignment="Center"
+                                       DisplayMode="ComboBox"
+                                       NumberOfPages="{x:Bind ViewModel.TotalPages, Mode=OneWay}"
+                                       SelectedPageIndex="{x:Bind ViewModel.CurrentPage, Mode=TwoWay}" />
+            </StackPanel>
+    </Grid>
+</Page>

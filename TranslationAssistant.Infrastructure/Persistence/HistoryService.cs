@@ -25,12 +25,13 @@ public sealed class HistoryService : IHistoryService
         _diagnostics = diagnostics;
     }
 
-    public async Task SaveTranslationAsync(string originalText, string translatedText, string targetLanguage, string apiName)
+    public async Task SaveTranslationAsync(Guid sessionId, string originalText, string translatedText, string targetLanguage, string apiName)
     {
         try
         {
             var entry = new HistoryEntry
             {
+                SessionId = sessionId,
                 OriginalText = originalText,
                 TranslatedText = translatedText,
                 TargetLanguage = targetLanguage,
@@ -49,7 +50,7 @@ public sealed class HistoryService : IHistoryService
         }
     }
 
-    public async Task<HistoryEntry> UpsertTranslationAsync(Guid id, string originalText, string translatedText, string targetLanguage, string apiName)
+    public async Task<HistoryEntry> UpsertTranslationAsync(Guid id, Guid sessionId, string originalText, string translatedText, string targetLanguage, string apiName)
     {
         try
         {
@@ -58,6 +59,7 @@ public sealed class HistoryService : IHistoryService
             if (existing != null)
             {
                 // Update existing provisional entry in place
+                existing.SessionId = sessionId;
                 existing.OriginalText = originalText;
                 existing.TranslatedText = translatedText;
                 existing.TargetLanguage = targetLanguage;
@@ -74,6 +76,7 @@ public sealed class HistoryService : IHistoryService
                 var entry = new HistoryEntry
                 {
                     Id = id,
+                    SessionId = sessionId,
                     OriginalText = originalText,
                     TranslatedText = translatedText,
                     TargetLanguage = targetLanguage,
@@ -95,11 +98,16 @@ public sealed class HistoryService : IHistoryService
         }
     }
 
-    public async Task<IReadOnlyList<string>> GetRecentTranslationsAsync(int limit)
+    public async Task<IReadOnlyList<string>> GetRecentTranslationsAsync(Guid? sessionId, int limit)
     {
         try
         {
-            var entries = await _dbContext.HistoryEntries
+            var query = _dbContext.HistoryEntries.AsQueryable();
+            
+            if (sessionId.HasValue)
+                query = query.Where(e => e.SessionId == sessionId.Value);
+
+            var entries = await query
                 .OrderByDescending(e => e.Timestamp)
                 .Take(limit)
                 .Select(e => e.TranslatedText)
@@ -114,11 +122,16 @@ public sealed class HistoryService : IHistoryService
         }
     }
 
-    public async Task<HistoryEntry?> GetLatestHistoryEntryAsync()
+    public async Task<HistoryEntry?> GetLatestHistoryEntryAsync(Guid? sessionId = null)
     {
         try
         {
-            return await _dbContext.HistoryEntries
+            var query = _dbContext.HistoryEntries.AsQueryable();
+            
+            if (sessionId.HasValue)
+                query = query.Where(e => e.SessionId == sessionId.Value);
+
+            return await query
                 .OrderByDescending(e => e.Timestamp)
                 .FirstOrDefaultAsync();
         }
@@ -129,11 +142,16 @@ public sealed class HistoryService : IHistoryService
         }
     }
 
-    public async Task<IReadOnlyList<HistoryEntry>> GetHistoryAsync(int skip, int take)
+    public async Task<IReadOnlyList<HistoryEntry>> GetHistoryAsync(Guid? sessionId, int skip, int take)
     {
         try
         {
-            return await _dbContext.HistoryEntries
+            var query = _dbContext.HistoryEntries.AsQueryable();
+            
+            if (sessionId.HasValue)
+                query = query.Where(e => e.SessionId == sessionId.Value);
+
+            return await query
                 .OrderByDescending(e => e.Timestamp)
                 .Skip(skip)
                 .Take(take)
@@ -146,11 +164,11 @@ public sealed class HistoryService : IHistoryService
         }
     }
 
-    public async Task<IReadOnlyList<HistoryEntry>> SearchHistoryAsync(string? query, DateTime? startDate, DateTime? endDate, int skip, int take)
+    public async Task<IReadOnlyList<HistoryEntry>> SearchHistoryAsync(Guid? sessionId, string? query, DateTime? startDate, DateTime? endDate, int skip, int take)
     {
         try
         {
-            var q = BuildFilteredQuery(query, startDate, endDate);
+            var q = BuildFilteredQuery(sessionId, query, startDate, endDate);
             return await q
                 .Skip(skip)
                 .Take(take)
@@ -163,11 +181,11 @@ public sealed class HistoryService : IHistoryService
         }
     }
 
-    public async Task<int> GetHistoryCountAsync(string? query, DateTime? startDate, DateTime? endDate)
+    public async Task<int> GetHistoryCountAsync(Guid? sessionId, string? query, DateTime? startDate, DateTime? endDate)
     {
         try
         {
-            return await BuildFilteredQuery(query, startDate, endDate).CountAsync();
+            return await BuildFilteredQuery(sessionId, query, startDate, endDate).CountAsync();
         }
         catch (Exception ex)
         {
@@ -207,6 +225,54 @@ public sealed class HistoryService : IHistoryService
         catch (Exception ex)
         {
             _diagnostics.LogError("Failed to delete all history entries.", ex);
+        }
+    }
+
+    public async Task DeleteHistoryBySessionAsync(Guid? sessionId)
+    {
+        try
+        {
+            if (sessionId == null)
+            {
+                // Delete all history
+                await DeleteAllAsync();
+                return;
+            }
+
+            var entries = await _dbContext.HistoryEntries
+                .Where(e => e.SessionId == sessionId.Value)
+                .ToListAsync();
+
+            _dbContext.HistoryEntries.RemoveRange(entries);
+            await _dbContext.SaveChangesAsync();
+            _diagnostics.LogInformation($"Deleted {entries.Count} history entries for session {sessionId}.");
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.LogError($"Failed to delete history for session {sessionId}.", ex);
+        }
+    }
+
+    public async Task DeleteByDateRangeAsync(DateTime? startUtc, DateTime? endUtc)
+    {
+        try
+        {
+            var q = _dbContext.HistoryEntries.AsQueryable();
+
+            if (startUtc.HasValue)
+                q = q.Where(e => e.Timestamp >= startUtc.Value);
+
+            if (endUtc.HasValue)
+                q = q.Where(e => e.Timestamp <= endUtc.Value);
+
+            var entries = await q.ToListAsync();
+            _dbContext.HistoryEntries.RemoveRange(entries);
+            await _dbContext.SaveChangesAsync();
+            _diagnostics.LogInformation($"Deleted {entries.Count} history entries by date range.");
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.LogError("Failed to delete history entries by date range.", ex);
         }
     }
 
@@ -254,9 +320,14 @@ public sealed class HistoryService : IHistoryService
         }
     }
 
-    private IQueryable<HistoryEntry> BuildFilteredQuery(string? query, DateTime? startDate, DateTime? endDate)
+    private IQueryable<HistoryEntry> BuildFilteredQuery(Guid? sessionId, string? query, DateTime? startDate, DateTime? endDate)
     {
         var q = _dbContext.HistoryEntries.AsQueryable();
+
+        if (sessionId.HasValue)
+        {
+            q = q.Where(e => e.SessionId == sessionId.Value);
+        }
 
         if (!string.IsNullOrWhiteSpace(query))
         {
