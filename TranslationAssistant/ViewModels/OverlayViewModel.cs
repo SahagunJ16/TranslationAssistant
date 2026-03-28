@@ -21,6 +21,57 @@ public sealed partial class OverlayViewModel : ObservableObject
     [ObservableProperty]
     private double _opacity;
 
+    // Computed Properties for XAML Binds
+    public Windows.UI.Text.FontWeight ActualFontWeight => IsFontBold ? Microsoft.UI.Text.FontWeights.Bold : Microsoft.UI.Text.FontWeights.Normal;
+    public Microsoft.UI.Xaml.Visibility OriginalVisibility => ShowOriginal ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+    public double OriginalFontSize => System.Math.Max(10, FontSize * 0.7);
+
+    public Windows.UI.Color ParsedBackgroundColor
+    {
+        get
+        {
+            var fallback = Microsoft.UI.Colors.Black;
+            if (string.IsNullOrEmpty(BackgroundColor)) return fallback;
+            try
+            {
+                var colorProperty = typeof(Microsoft.UI.Colors).GetProperty(BackgroundColor, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+                if (colorProperty != null && colorProperty.GetValue(null) is Windows.UI.Color colorValue)
+                {
+                    return colorValue;
+                }
+            }
+            catch {}
+            return fallback;
+        }
+    }
+
+    public Microsoft.UI.Xaml.Media.Brush ActualBackground
+    {
+        get
+        {
+            var bg = ParsedBackgroundColor;
+            byte alpha = (byte)System.Math.Clamp(Opacity * 255, 0, 255);
+            return new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(alpha, bg.R, bg.G, bg.B));
+        }
+    }
+
+    public Microsoft.UI.Xaml.Media.Brush ActualFontColor
+    {
+        get
+        {
+            var bg = ParsedBackgroundColor;
+            // Standard perceived luminance formula
+            double luminance = (0.299 * bg.R + 0.587 * bg.G + 0.114 * bg.B);
+            
+            if (luminance > 128)
+                return new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Black);
+            else
+                return new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.White);
+        }
+    }
+
+    public Microsoft.UI.Xaml.Visibility ControlButtonsVisibility => ClickThroughEnabled ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
+
     [ObservableProperty]
     private bool _isTopmost;
 
@@ -35,6 +86,27 @@ public sealed partial class OverlayViewModel : ObservableObject
 
     [ObservableProperty]
     private int _windowHeight;
+
+    [ObservableProperty]
+    private bool _clickThroughEnabled;
+
+    [ObservableProperty]
+    private bool _showOriginal;
+
+    [ObservableProperty]
+    private string _dockMode = "None"; // "None", "Top", "Bottom"
+
+    [ObservableProperty]
+    private int _dockMargin;
+
+    [ObservableProperty]
+    private string _backgroundColor = "Black";
+
+    [ObservableProperty]
+    private bool _isFontBold;
+
+    [ObservableProperty]
+    private string _originalText = string.Empty;
 
     public OverlayViewModel(IConfigurationService configurationService)
     {
@@ -70,13 +142,61 @@ public sealed partial class OverlayViewModel : ObservableObject
             WindowHeight = h;
         else
             WindowHeight = 240;
+
+        ClickThroughEnabled = _configurationService.GetValue("OverlayClickThrough", false);
+        ShowOriginal = _configurationService.GetValue("OverlayShowOriginal", false);
+        DockMode = _configurationService.GetValue("OverlayDockMode", "None");
+        
+        if (int.TryParse(_configurationService.GetValue("OverlayDockMargin", "20"), out int margin))
+            DockMargin = margin;
+        else
+            DockMargin = 20;
+
+        BackgroundColor = _configurationService.GetValue("OverlayBackgroundColor", "Black");
+        IsFontBold = _configurationService.GetValue("OverlayIsFontBold", false);
     }
 
-    partial void OnFontSizeChanged(double value) => _configurationService.SetValue("OverlayFontSize", value.ToString("F1"));
-    partial void OnOpacityChanged(double value) => _configurationService.SetValue("OverlayOpacity", value.ToString("F2"));
+    partial void OnFontSizeChanged(double value) 
+    {
+        _configurationService.SetValue("OverlayFontSize", value.ToString("F1"));
+        OnPropertyChanged(nameof(OriginalFontSize));
+    }
+    partial void OnOpacityChanged(double value)
+    {
+        _configurationService.SetValue("OverlayOpacity", value.ToString("F2"));
+        OnPropertyChanged(nameof(ActualBackground));
+    }
     partial void OnIsTopmostChanged(bool value) => _configurationService.SetValue("OverlayIsTopmost", value.ToString());
     partial void OnWindowXChanged(int value) => _configurationService.SetValue("OverlayWindowX", value.ToString());
     partial void OnWindowYChanged(int value) => _configurationService.SetValue("OverlayWindowY", value.ToString());
     partial void OnWindowWidthChanged(int value) => _configurationService.SetValue("OverlayWindowWidth", value.ToString());
     partial void OnWindowHeightChanged(int value) => _configurationService.SetValue("OverlayWindowHeight", value.ToString());
+    
+    partial void OnClickThroughEnabledChanged(bool value) 
+    {
+        _configurationService.SetValue("OverlayClickThrough", value);
+        OnPropertyChanged(nameof(ControlButtonsVisibility));
+    }
+    partial void OnShowOriginalChanged(bool value) 
+    {
+        _configurationService.SetValue("OverlayShowOriginal", value);
+        OnPropertyChanged(nameof(OriginalVisibility));
+    }
+    partial void OnDockModeChanged(string value) 
+    {
+        _configurationService.SetValue("OverlayDockMode", value);
+    }
+    partial void OnDockMarginChanged(int value) => _configurationService.SetValue("OverlayDockMargin", value.ToString());
+    partial void OnBackgroundColorChanged(string value) 
+    {
+        _configurationService.SetValue("OverlayBackgroundColor", value);
+        OnPropertyChanged(nameof(ParsedBackgroundColor));
+        OnPropertyChanged(nameof(ActualBackground));
+        OnPropertyChanged(nameof(ActualFontColor));
+    }
+    partial void OnIsFontBoldChanged(bool value) 
+    {
+        _configurationService.SetValue("OverlayIsFontBold", value);
+        OnPropertyChanged(nameof(ActualFontWeight));
+    }
 }
