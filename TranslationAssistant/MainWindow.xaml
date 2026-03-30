@@ -30,25 +30,61 @@
             PaneToggleRequested="TitleBar_PaneToggleRequested">
             <TitleBar.RightHeader>
                 <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button 
+                        Click="TitleBarLanguagePair_Click"
+                        Background="Transparent"
+                        BorderThickness="1"
+                        VerticalAlignment="Center"
+                        ToolTipService.ToolTip="Translation settings">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xF2B7;" FontSize="12" />
+                            <TextBlock VerticalAlignment="Center">
+                                <Run FontWeight="SemiBold"
+                                     Text="{x:Bind ViewModel.SourceLanguageDisplayName, Mode=OneWay}" />
+                                <Run Text=" → " />
+                                <Run FontWeight="SemiBold"
+                                     Text="{x:Bind ViewModel.TargetLanguageDisplayName, Mode=OneWay}" />
+                            </TextBlock>
+                        </StackPanel>
+                    </Button>
                     <AppBarSeparator />
-                    <!-- Start/Stop Pipeline -->
-                    <Button x:Name="TitleBarPipelineButton" Click="TitleBarPipeline_Click"
-                            Background="Transparent" BorderThickness="0" Width="36" Height="36"
-                            ToolTipService.ToolTip="Start/Stop Pipeline">
-                        <FontIcon x:Name="TitleBarPipelineIcon" Glyph="&#xE768;" FontSize="14" />
-                    </Button>
+
+                    <!-- Theme Toggle -->
+                    <AppBarButton
+                        x:Name="TitleBarThemeButton" 
+                        Width="36"
+                        Click="TitleBarTheme_Click"
+                        ToolTipService.ToolTip="Toggle Theme"
+                    >
+                        <AppBarButton.Icon>
+                            <FontIcon x:Name="TitleBarThemeButtonIcon" Glyph="&#xE793;"/>
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+
+                    <!-- Launch/Show Live Captions -->
+                    <AppBarButton
+                        x:Name="TitleBarLiveCaptionsButton" 
+                        Width="36"
+                        Click="TitleBarLiveCaptions_Click"
+                        ToolTipService.ToolTip="Launch Live Captions"
+                    >
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE8B8;"/>
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+
                     <!-- Show/Hide Overlay -->
-                    <Button x:Name="TitleBarOverlayButton" Click="TitleBarOverlay_Click"
-                            Background="Transparent" BorderThickness="0" Width="36" Height="36"
-                            ToolTipService.ToolTip="Show/Hide Overlay">
-                        <FontIcon x:Name="TitleBarOverlayIcon" Glyph="&#xED1E;" FontSize="14" />
-                    </Button>
-                    <!-- Log Cards Toggle -->
-                    <Button x:Name="TitleBarLogCardsButton" Click="TitleBarLogCards_Click"
-                            Background="Transparent" BorderThickness="0" Width="36" Height="36"
-                            ToolTipService.ToolTip="Toggle Log Cards">
-                        <FontIcon x:Name="TitleBarLogCardsIcon" Glyph="&#xE7BC;" FontSize="14" />
-                    </Button>
+                    <AppBarToggleButton
+                        x:Name="TitleBarOverlayButton" 
+                        Width="36"
+                        Click="TitleBarOverlay_Click"
+                        ToolTipService.ToolTip="Show Overlay"
+                    >
+                        <AppBarToggleButton.Icon>
+                            <FontIcon x:Name="TitleBarOverlayIcon" Glyph="&#xED1E;"/>
+                        </AppBarToggleButton.Icon>
+                    </AppBarToggleButton>
+
                     <AppBarSeparator />
                 </StackPanel>
             </TitleBar.RightHeader>
@@ -65,9 +101,50 @@
                         OpenPaneLength="200"
                         ItemInvoked="AppNavigationView_ItemInvoked"
                         Loaded="AppNavigationView_Loaded"
+                        AlwaysShowHeader="False"
+                        Header="{x:Bind BreadcrumbsHeaderObject, Mode=OneWay}"
                         >
+            <NavigationView.Resources>
+                <Thickness x:Key="NavigationViewHeaderMargin">0</Thickness>
+                <Thickness x:Key="NavigationViewHeaderPadding">0</Thickness>
+                <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent"/>
+            </NavigationView.Resources>
+            <NavigationView.HeaderTemplate>
+                <DataTemplate>
+                    <Grid Padding="24,0,24,0" Margin="0,0,0,24" HorizontalAlignment="Stretch" MaxWidth="{StaticResource ContentMaxWidth}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        
+                        <Grid Grid.Row="0" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <BreadcrumbBar
+                                x:Name="ShellBreadcrumbBar"
+                                ItemsSource="{Binding}"
+                                ItemClicked="ShellBreadcrumbBar_ItemClicked">
+                                <BreadcrumbBar.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Style="{ThemeResource TitleTextBlockStyle}" Text="{x:Bind Mode=OneWay}" />
+                                    </DataTemplate>
+                                </BreadcrumbBar.ItemTemplate>
+                            </BreadcrumbBar>
+                        </Grid>
+                    </Grid>
+                </DataTemplate>
+            </NavigationView.HeaderTemplate>
             <NavigationView.MenuItems>
-                <NavigationViewItem x:Name="NavLive" Tag="Live" Content="Live Translation">
+                <NavigationViewItem x:Name="NavHome" Tag="Home" Content="Home">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE80F;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="NavLive" Tag="Live" Content="Live Translation" IsEnabled="{x:Bind ViewModel.HasActiveSession, Mode=OneWay}">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xF2B7;" />
                     </NavigationViewItem.Icon>
@@ -75,11 +152,6 @@
                 <NavigationViewItem x:Name="NavHistory" Tag="History" Content="History">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE81C;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem x:Name="NavProviders" Tag="Providers" Content="Providers">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE713;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
@@ -90,7 +162,25 @@
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.FooterMenuItems>
-            <Frame x:Name="RootFrame" />
+            <Grid>
+                <Frame x:Name="RootFrame" />
+
+                <!-- Global In-App Toast Notification Area -->
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,24">
+                    <InfoBar x:Name="GlobalToast"
+                             IsOpen="False"
+                             Message="Message"
+                             Severity="Informational"
+                             IsClosable="True"
+                             Margin="24,0,24,0"
+                             CornerRadius="8"
+                             MaxWidth="600">
+                        <InfoBar.Shadow>
+                            <ThemeShadow />
+                        </InfoBar.Shadow>
+                    </InfoBar>
+                </StackPanel>
+            </Grid>
         </NavigationView>
     </Grid>
 </Window>
