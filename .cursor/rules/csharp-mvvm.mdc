@@ -1,0 +1,38 @@
+---
+description: C# and MVVM conventions for TranslationAssistant
+globs: **/*.cs
+alwaysApply: false
+---
+
+# C# and MVVM Conventions
+
+Apply **best code and syntax practices**; prefer standard, idiomatic patterns. Avoid ad-hoc solutions unless the standard is unavailable or not applicable. When something is available in **CommunityToolkit** (Mvvm or WinUI), use it instead of rolling your own.
+
+## Strict MVVM (Presentation)
+
+- Use **CommunityToolkit.Mvvm**: `ObservableObject`, `[ObservableProperty]` for backing fields, `[RelayCommand]` (or `IAsyncRelayCommand` for async) for commands. Prefer other CommunityToolkit.Mvvm features (e.g. messaging, validation) when they fit the need.
+- **Commands over events for user actions**: Expose `ICommand`/`RelayCommand` from ViewModel; bind in XAML. Use events in code-behind only for lifecycle (Loaded/Unloaded) or when the control has no command (e.g. visibility sync).
+- ViewModels are **injected via DI**; obtain in code-behind with `Host.Services.GetService(typeof(ViewModelType))`.
+- ViewModels must be **testable**: no static UI calls, no `App.Current` or `DispatcherQueue` in ViewModels unless abstracted (e.g. `IDispatcher`). Prefer injecting services that encapsulate UI threading.
+- Prefer **sealed** classes for ViewModels and services where inheritance is not required.
+- ViewModels **orchestrate only**: call application services; no direct DB, file I/O, or provider access.
+
+## General C#
+
+- **Nullable**: enable and use `?` and null checks; avoid unnecessary null-forgiving operator.
+- **Naming**: PascalCase public members, _camelCase private fields; async methods end with `Async`.
+- **Async**: use `CancellationToken` for long-running/cancellable work; avoid `async void` except for event handlers; use `ConfigureAwait(false)` in library/service code when no UI is needed.
+- **Interfaces** in Application/Core; implementations in Infrastructure or app for UI-specific services.
+- **Disposal**: unsubscribe events in `Dispose()` or `Unloaded` to avoid leaks.
+
+## Example
+
+```csharp
+// ✅ ViewModel: inject services, expose state via ObservableProperty, no DB access
+public sealed partial class LiveViewModel : ObservableObject, IDisposable
+{
+    private readonly IOverlayService _overlayService;
+    [ObservableProperty] private bool _isOverlayVisible;
+    public LiveViewModel(IOverlayService overlayService, ...) { ... }
+}
+```

@@ -51,10 +51,11 @@ public sealed class OverlayService : IOverlayService
         });
     }
 
-    public void UpdateTranslation(string translatedText)
+    public void UpdateTranslation(string originalText, string translatedText)
     {
         _dispatcherQueue.TryEnqueue(() =>
         {
+            _viewModel.OriginalText = originalText;
             _viewModel.TranslatedText = translatedText;
         });
     }

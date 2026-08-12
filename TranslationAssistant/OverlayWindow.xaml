@@ -6,31 +6,90 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
-    Title="Translation Overlay">
 
-    <Window.SystemBackdrop>
-        <DesktopAcrylicBackdrop />
-    </Window.SystemBackdrop>
+    Title="Translation Overlay"
+>
+    <Grid>
+        <Border x:Name="DummyDragRegion" Width="0" Height="0" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <Grid 
+            x:Name="OverlayContainer"
+        HorizontalAlignment="Stretch"
+        VerticalAlignment="Stretch"
+        Padding="16"
+        Background="{x:Bind ViewModel.ActualBackground, Mode=OneWay}"
+    >
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-    <Grid Padding="0" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
-        <!-- The transparent background acts as the draggable AppTitleBar -->
-        <Border x:Name="AppTitleBar" Background="Transparent" />
-        <Border Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
-                CornerRadius="8"
-                Padding="24"
-                Margin="24"
-                VerticalAlignment="Bottom"
-                HorizontalAlignment="Center"
-                MaxWidth="900"
-                Opacity="{x:Bind ViewModel.Opacity, Mode=OneWay}">
-            <TextBlock x:Name="OverlayText"
-                       Text="{x:Bind ViewModel.TranslatedText, Mode=OneWay}"
-                       FontSize="{x:Bind ViewModel.FontSize, Mode=OneWay}"
-                       TextWrapping="Wrap"
-                       Foreground="White"
-                       HorizontalAlignment="Left"
-                       VerticalAlignment="Center"
-                       TextAlignment="Left" />
-        </Border>
+        <!-- Original Text (Conditionally Visible) -->
+        <TextBlock
+            x:Name="OriginalText"
+            Grid.Row="0"
+            Grid.Column="0"
+            Text="{x:Bind ViewModel.OriginalText, Mode=OneWay}"
+            FontSize="{x:Bind ViewModel.OriginalFontSize, Mode=OneWay}"
+            TextWrapping="Wrap"
+            Foreground="{x:Bind ViewModel.ActualFontColor, Mode=OneWay}"
+            Opacity="0.8"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Center"
+            TextAlignment="Left"
+            Visibility="{x:Bind ViewModel.OriginalVisibility, Mode=OneWay}"
+        />
+
+        <!-- Translated Text -->
+        <TextBlock
+            Grid.Row="1"
+            Grid.Column="0"
+            Text="{x:Bind ViewModel.TranslatedText, Mode=OneWay}"
+            FontSize="{x:Bind ViewModel.FontSize, Mode=OneWay}"
+            TextWrapping="Wrap"
+            Foreground="{x:Bind ViewModel.ActualFontColor, Mode=OneWay}"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top"
+            TextAlignment="Left" 
+        />
+
+        <!-- Control Buttons -->
+        <StackPanel
+            Grid.Row="0"
+            Grid.Column="0"
+            Grid.RowSpan="2"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Top"
+            Orientation="Horizontal"
+            Spacing="4"
+            Visibility="{x:Bind ViewModel.ControlButtonsVisibility, Mode=OneWay}">
+            
+            <!-- Settings Button -->
+            <Button
+                Background="Transparent"
+                BorderThickness="0"
+                Padding="8"
+                Opacity="0.5"
+                Click="SettingsButton_Click"
+                PointerEntered="ControlButton_PointerEntered"
+                PointerExited="ControlButton_PointerExited">
+                <FontIcon Glyph="&#xE713;" FontSize="16" Foreground="{x:Bind ViewModel.ActualFontColor, Mode=OneWay}" />
+            </Button>
+            
+            <!-- Close Button -->
+            <Button
+                Background="Transparent"
+                BorderThickness="0"
+                Padding="8"
+                Opacity="0.5"
+                Click="CloseButton_Click"
+                PointerEntered="ControlButton_PointerEntered"
+                PointerExited="ControlButton_PointerExited">
+                <FontIcon Glyph="&#xE711;" FontSize="16" Foreground="{x:Bind ViewModel.ActualFontColor, Mode=OneWay}" />
+            </Button>
+        </StackPanel>
+        </Grid>
     </Grid>
 </Window>

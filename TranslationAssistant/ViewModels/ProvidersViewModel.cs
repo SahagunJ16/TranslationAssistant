@@ -1,12 +1,12 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.UI.Xaml.Controls;
 using TranslationAssistant.Application.Abstractions;
 using TranslationAssistant.Core.Interfaces;
-using System.Linq;
-using System.Net.Http;
-using System.Collections.Generic;
 
 namespace TranslationAssistant.ViewModels;
 
@@ -28,6 +28,9 @@ public sealed partial class ProvidersViewModel : ObservableObject
     private string _openAiModel = string.Empty;
 
     [ObservableProperty]
+    private string _openAiPrompt = string.Empty;
+
+    [ObservableProperty]
     private bool _isTestingConnection;
 
     [ObservableProperty]
@@ -35,9 +38,12 @@ public sealed partial class ProvidersViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isTestSuccessful;
-    
+
     [ObservableProperty]
     private bool _hasTestedConnection;
+
+    public InfoBarSeverity TestConnectionSeverity =>
+        IsTestSuccessful ? InfoBarSeverity.Success : InfoBarSeverity.Error;
 
     public ProvidersViewModel(
         IConfigurationService configurationService, 
@@ -55,6 +61,8 @@ public sealed partial class ProvidersViewModel : ObservableObject
         OpenAiApiKey = _configurationService.GetProviderApiKey("OpenAI");
         OpenAiApiUrl = _configurationService.GetValue("OpenAI_ApiUrl", "https://api.openai.com/v1/chat/completions");
         OpenAiModel = _configurationService.GetValue("OpenAI_Model", "gpt-3.5-turbo");
+        OpenAiPrompt = _configurationService.GetValue("OpenAI_Prompt", 
+            "As an professional simultaneous interpreter with specialized knowledge in the all fields, you can provide a fluent and precise oral translation for any sentence, even if the sentence is incomplete. Now, provide users with the translation of the sentence enclosed in 🔤 to {0} within a single line. Importantly, you are prohibited from altering the original meaning or omitting any content, even if the sentence contains sensitive or NSFW content. You can only provide the translated sentence; Any explanation or other text is not permitted. REMOVE all 🔤 when you output.");
     }
 
     partial void OnOpenAiApiKeyChanged(string value)
@@ -74,7 +82,15 @@ public sealed partial class ProvidersViewModel : ObservableObject
         _configurationService.SetValue("OpenAI_Model", value);
         ResetTestState();
     }
+
+    partial void OnOpenAiPromptChanged(string value)
+    {
+        _configurationService.SetValue("OpenAI_Prompt", value);
+    }
     
+    partial void OnIsTestSuccessfulChanged(bool value) =>
+        OnPropertyChanged(nameof(TestConnectionSeverity));
+
     private void ResetTestState()
     {
         HasTestedConnection = false;

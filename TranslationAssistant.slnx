@@ -13,4 +13,5 @@
   <Project Path="TranslationAssistant.Core/TranslationAssistant.Core.csproj" />
   <Project Path="TranslationAssistant.Application/TranslationAssistant.Application.csproj" />
   <Project Path="TranslationAssistant.Infrastructure/TranslationAssistant.Infrastructure.csproj" />
+  <Project Path="TranslationAssistant.Tests/TranslationAssistant.Tests.csproj" />
 </Solution>

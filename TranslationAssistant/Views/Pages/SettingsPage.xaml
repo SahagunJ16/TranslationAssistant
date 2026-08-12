@@ -1,0 +1,225 @@
+<Page
+    x:Class="TranslationAssistant.Views.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+
+    xmlns:local="using:TranslationAssistant.Views.Pages"
+
+    Helpers:Shell.HeaderTitle="Settings"
+
+    xmlns:ViewModels="using:TranslationAssistant.ViewModels"
+
+    xmlns:Controls="using:TranslationAssistant.Views.Controls"
+    xmlns:DevWinUI="using:DevWinUI"
+
+    xmlns:Helpers="using:TranslationAssistant.Helpers"
+>
+    <ScrollView VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
+        <Grid Padding="24,0,24,0" Margin="0,0,0,40" MaxWidth="{StaticResource ContentMaxWidth}" HorizontalAlignment="Stretch">
+            <StackPanel Spacing="16">
+
+                <!-- Appearance -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Appearance &amp; behavior" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,0,6" />
+                
+                    <DevWinUI:SettingsCard
+                        Header="Theme"
+                        Description="Select which app theme to display.">
+                        <DevWinUI:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE790;" />
+                        </DevWinUI:SettingsCard.HeaderIcon>
+                        <ComboBox Width="200"
+                                    ItemsSource="{x:Bind ViewModel.Themes}"
+                                    SelectedItem="{x:Bind ViewModel.SelectedTheme, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="ViewModels:ThemeOption">
+                                    <TextBlock Text="{x:Bind DisplayName}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </DevWinUI:SettingsCard>
+                </StackPanel>
+
+                <!-- Behavior -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Behavior" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,0,6" />
+                
+                    <DevWinUI:SettingsCard
+                        Header="Session on Startup"
+                        Description="Choose how the app handles translation sessions when it launches.">
+                        <DevWinUI:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE81E;" />
+                        </DevWinUI:SettingsCard.HeaderIcon>
+                        <ComboBox Width="200" SelectedIndex="{x:Bind ViewModel.SessionLaunchBehaviorIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                            <ComboBoxItem Content="Resume last session" />
+                            <ComboBoxItem Content="Create new session" />
+                            <ComboBoxItem Content="Ask me" />
+                            <ComboBoxItem Content="Home page" />
+                        </ComboBox>
+                    </DevWinUI:SettingsCard>
+
+                    <DevWinUI:SettingsCard
+                        Header="Launch Live Captions automatically"
+                        Description="Automatically open Windows Live Captions when the app starts.">
+                        <DevWinUI:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE768;" />
+                        </DevWinUI:SettingsCard.HeaderIcon>
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.AutoLaunchLiveCaptions, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </DevWinUI:SettingsCard>
+                </StackPanel>
+
+                <!-- Translation -->
+                <StackPanel x:Name="TranslationSection" Spacing="4">
+                    <TextBlock Text="Translation" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,0,6" />
+                
+                    <!-- Source Language - Hidden (Always Auto-Detect from Live Captions) -->
+
+                    <DevWinUI:SettingsCard Header="Target Language"
+                                            Description="The destination language to translate into.">
+                        <DevWinUI:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8C1;" />
+                        </DevWinUI:SettingsCard.HeaderIcon>
+                        <ComboBox Width="200"
+                                    ItemsSource="{x:Bind ViewModel.TargetLanguages}"
+                                    SelectedItem="{x:Bind ViewModel.SelectedTargetLanguage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="ViewModels:LanguageOption">
+                                    <TextBlock Text="{x:Bind DisplayName}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </DevWinUI:SettingsCard>
+
+                    <DevWinUI:SettingsCard Header="Providers"
+                                            Description="Configure API keys and manage translation providers."
+                                            IsClickEnabled="True"
+                                            Click="ProvidersCard_Click">
+                        <DevWinUI:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE713;" />
+                        </DevWinUI:SettingsCard.HeaderIcon>
+                        <ComboBox Width="172"
+                                  ItemsSource="{x:Bind ViewModel.AvailableProviders}"
+                                  SelectedItem="{x:Bind ViewModel.SelectedProvider, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="ViewModels:ProviderOption">
+                                    <TextBlock Text="{x:Bind DisplayName}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </DevWinUI:SettingsCard>
+
+                    <DevWinUI:SettingsExpander 
+                        Header="Context-aware translation"
+                        Description="Enable the AI to remember the last few spoken sentences for better conversational accuracy.">
+                        <DevWinUI:SettingsExpander.HeaderIcon>
+                            <FontIcon Glyph="&#xE8F2;" />
+                        </DevWinUI:SettingsExpander.HeaderIcon>
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.ContextAware, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <DevWinUI:SettingsExpander.Items>
+                            <DevWinUI:SettingsCard 
+                                Header="Context memory length"
+                                Description="Number of previous sentences to send to the AI. Higher numbers consume more API tokens."
+                                IsEnabled="{x:Bind ViewModel.ContextAware, Mode=OneWay}">
+                                <NumberBox Width="170"
+                                           Value="{x:Bind ViewModel.NumContexts, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                           Minimum="1" Maximum="10" SpinButtonPlacementMode="Inline" />
+                            </DevWinUI:SettingsCard>
+                        </DevWinUI:SettingsExpander.Items>
+                    </DevWinUI:SettingsExpander>
+
+                    <DevWinUI:SettingsExpander 
+                        Header="Translation Triggers"
+                        Description="Configure how frequently the AI translates captured speech text.">
+                        <DevWinUI:SettingsExpander.HeaderIcon>
+                            <FontIcon Glyph="&#xE8B0;" />
+                        </DevWinUI:SettingsExpander.HeaderIcon>
+                        <DevWinUI:SettingsExpander.Items>
+                            <DevWinUI:SettingsCard 
+                                Header="Continuous talking translations"
+                                Description="Number of continuous text updates before forcefully translating without waiting for a pause.">
+                                <NumberBox Width="170"
+                                           Value="{x:Bind ViewModel.MaxSyncInterval, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                           Minimum="1" Maximum="10" SpinButtonPlacementMode="Inline" />
+                            </DevWinUI:SettingsCard>
+                            <DevWinUI:SettingsCard 
+                                Header="Pause detection timeout (25ms ticks)"
+                                Description="Time required to elapse before treating a speech pause as a cue to translate (e.g. 50 ticks = 1.25 seconds).">
+                                <NumberBox Width="170"
+                                           Value="{x:Bind ViewModel.MaxIdleInterval, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                           Minimum="10" Maximum="200" SpinButtonPlacementMode="Inline" />
+                            </DevWinUI:SettingsCard>
+                        </DevWinUI:SettingsExpander.Items>
+                    </DevWinUI:SettingsExpander>
+
+                    <DevWinUI:SettingsExpander 
+                        Header="Recent translation log"
+                        Description="Show recent finalized translations in live log and on the overlay."
+                    >
+                        <DevWinUI:SettingsExpander.HeaderIcon>
+                            <FontIcon Glyph="&#xE7BC;" />
+                        </DevWinUI:SettingsExpander.HeaderIcon>
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.ShowRecentTranslations, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <DevWinUI:SettingsExpander.Items>
+                
+                            <DevWinUI:SettingsCard 
+                                Header="Maximum log items"
+                                Description="Maximum number of recent translation log items to display."
+                                IsEnabled="{x:Bind ViewModel.ShowRecentTranslations, Mode=OneWay}">
+                                <NumberBox Width="170"
+                                            Value="{x:Bind ViewModel.DisplayedSentences, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                            Minimum="1" Maximum="20" SpinButtonPlacementMode="Inline" />
+                            </DevWinUI:SettingsCard>
+                        </DevWinUI:SettingsExpander.Items>
+                    </DevWinUI:SettingsExpander>
+
+                </StackPanel>
+                
+                <!-- Overlay -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Overlay" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,0,6" />
+                
+                    <DevWinUI:SettingsCard Header="Overlay Settings"
+                                            Description="Customize appearance, behavior, and positioning of the translation overlay."
+                                            IsClickEnabled="True"
+                                            Click="OverlayCard_Click">
+                        <DevWinUI:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xED1E;" />
+                        </DevWinUI:SettingsCard.HeaderIcon>
+                    </DevWinUI:SettingsCard>
+                </StackPanel>
+
+                <!-- Data -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Data" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,0,6" />
+                
+                    <DevWinUI:SettingsCard Header="Database Storage"
+                                            Description="Current size of the translation history database.">
+                        <DevWinUI:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE1D3;" />
+                        </DevWinUI:SettingsCard.HeaderIcon>
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <TextBlock Text="{x:Bind ViewModel.DatabaseSize, Mode=OneWay}" 
+                                       VerticalAlignment="Center"
+                                       Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <Button Content="Refresh" 
+                                    Command="{x:Bind ViewModel.RefreshDatabaseSizeCommand}"
+                                    Style="{ThemeResource AccentButtonStyle}" />
+                        </StackPanel>
+                    </DevWinUI:SettingsCard>
+
+                    <DevWinUI:SettingsCard Header="Clear History"
+                                            Description="Permanently delete translation history for all sessions or a specific session."
+                                            IsClickEnabled="True"
+                                            Click="ClearHistoryCard_Click">
+                        <DevWinUI:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE74D;" />
+                        </DevWinUI:SettingsCard.HeaderIcon>
+                    </DevWinUI:SettingsCard>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </ScrollView>
+</Page>

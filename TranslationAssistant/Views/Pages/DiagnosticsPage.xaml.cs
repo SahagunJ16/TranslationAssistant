@@ -3,7 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using TranslationAssistant.ViewModels;
 
-namespace TranslationAssistant.Views;
+namespace TranslationAssistant.Views.Pages;
 
 public sealed partial class DiagnosticsPage : Page
 {

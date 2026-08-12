@@ -2,68 +2,97 @@
     x:Class="TranslationAssistant.Views.Pages.ProvidersPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:TranslationAssistant.Views.Pages"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
-    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
 
-    <ScrollViewer Padding="24">
-        <StackPanel Spacing="24">
-            <TextBlock Text="Translation Providers" Style="{ThemeResource TitleTextBlockStyle}" />
-            <TextBlock Text="Manage API keys and configure translation providers."
-                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+    xmlns:DevWinUI="using:DevWinUI"
+    xmlns:Controls="using:TranslationAssistant.Views.Controls"
+    xmlns:sys="using:System"
 
-            <!-- Active Provider Card -->
-            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    CornerRadius="8" Padding="16">
-                <StackPanel Spacing="16">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE713;" FontSize="16"
-                                  Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                        <TextBlock Text="OpenAI Compatible Provider (Active)" Style="{ThemeResource SubtitleTextBlockStyle}" />
-                    </StackPanel>
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+    xmlns:Helpers="using:TranslationAssistant.Helpers"
+    Helpers:Shell.HeaderTitle="Settings | Providers"
+>
 
-                    <TextBox Header="API Url" 
-                             Text="{x:Bind ViewModel.OpenAiApiUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+    <Page.Resources>
+        <x:Double x:Key="BreadcrumbBarChevronFontSize">28</x:Double>
+    </Page.Resources>
 
-                    <PasswordBox Header="API Key" 
-                                 Password="{x:Bind ViewModel.OpenAiApiKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+    <ScrollView VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
+        <Grid Padding="24,0,24,0" Margin="0,0,0,40" MaxWidth="{StaticResource ContentMaxWidth}" HorizontalAlignment="Stretch">
+            <StackPanel Spacing="16">
 
-                    <TextBox Header="Model" 
-                             Text="{x:Bind ViewModel.OpenAiModel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                             
-                    <!-- Validation Section -->
-                    <StackPanel Spacing="12" Margin="0,8,0,0">
-                        <StackPanel Orientation="Horizontal" Spacing="12">
-                            <Button Content="Test Connection" 
-                                    Command="{x:Bind ViewModel.TestConnectionCommand}"
-                                    Style="{ThemeResource AccentButtonStyle}" />
-                            <ProgressRing IsActive="{x:Bind ViewModel.IsTestingConnection, Mode=OneWay}" 
-                                          Width="20" Height="20" />
-                        </StackPanel>
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Providers" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,0,6" />
 
-                        <!-- Test Status Messaging -->
-                        <InfoBar IsOpen="{x:Bind ViewModel.HasTestedConnection, Mode=OneWay}"
-                                 IsClosable="True"
-                                 Message="{x:Bind ViewModel.TestConnectionResult, Mode=OneWay}">
-                            <!-- We bind the Severity in code-behind or use a converter, but for simplicity here we let InfoBar default or set via triggers. 
-                                 Since we added IsTestSuccessful, let's just make it success/error visually. -->
-                        </InfoBar>
-                    </StackPanel>
+                    <!-- OpenAI / Compatible -->
+                    <DevWinUI:SettingsExpander
+                        Header="OpenAI / Compatible"
+                        Description="OpenAI API or any compatible endpoint (LM Studio, Ollama, Azure OpenAI, etc.)"
+                        IsExpanded="True">
+                        <DevWinUI:SettingsExpander.HeaderIcon>
+                            <FontIcon Glyph="&#xE713;" />
+                        </DevWinUI:SettingsExpander.HeaderIcon>
+
+                        <DevWinUI:SettingsExpander.Items>
+                            <DevWinUI:SettingsCard
+                                Header="API URL"
+                                Description="Base endpoint URL for the provider.">
+                                <TextBox Width="300"
+                                         Text="{x:Bind ViewModel.OpenAiApiUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </DevWinUI:SettingsCard>
+
+                            <DevWinUI:SettingsCard Header="API Key">
+                                <PasswordBox Width="300"
+                                             Password="{x:Bind ViewModel.OpenAiApiKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </DevWinUI:SettingsCard>
+
+                            <DevWinUI:SettingsCard
+                                Header="Model"
+                                Description="The model identifier to use for translation requests.">
+                                <TextBox Width="300"
+                                         Text="{x:Bind ViewModel.OpenAiModel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </DevWinUI:SettingsCard>
+
+                            <DevWinUI:SettingsCard Header="Test connection">
+                                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                    <ProgressRing IsActive="{x:Bind ViewModel.IsTestingConnection, Mode=OneWay}"
+                                                  Width="20" Height="20" />
+                                    <Button Content="Test Connection"
+                                            Command="{x:Bind ViewModel.TestConnectionCommand}"
+                                            Style="{ThemeResource AccentButtonStyle}" />
+                                </StackPanel>
+                            </DevWinUI:SettingsCard>
+                        </DevWinUI:SettingsExpander.Items>
+                    </DevWinUI:SettingsExpander>
+
+                    <InfoBar IsOpen="{x:Bind ViewModel.HasTestedConnection, Mode=OneWay}"
+                             IsClosable="True"
+                             Severity="{x:Bind ViewModel.TestConnectionSeverity, Mode=OneWay}"
+                             Message="{x:Bind ViewModel.TestConnectionResult, Mode=OneWay}" />
+
                 </StackPanel>
-            </Border>
 
-            <!-- Future Providers Card -->
-            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    CornerRadius="8" Padding="16">
-                <StackPanel Spacing="8">
-                    <TextBlock Text="Available Providers" Style="{ThemeResource SubtitleTextBlockStyle}" />
-                    <TextBlock Text="Additional providers will appear here once implemented. Each provider will have its own API key configuration area."
-                               Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                               FontSize="13" TextWrapping="Wrap" />
+                <!-- AI Prompts -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="AI Prompts" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,0,6" />
+                    
+                    <DevWinUI:SettingsExpander Header="System Prompt"
+                                                Description="Instructions for the AI. Use {0} to represent the target language.">
+                        <DevWinUI:SettingsExpander.HeaderIcon>
+                            <FontIcon Glyph="&#xE90A;" />
+                        </DevWinUI:SettingsExpander.HeaderIcon>
+                        <DevWinUI:SettingsExpander.Items>
+                            <DevWinUI:SettingsCard>
+                                <TextBox HorizontalAlignment="Stretch" MinWidth="400" Height="150" AcceptsReturn="True" TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                         Text="{x:Bind ViewModel.OpenAiPrompt, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </DevWinUI:SettingsCard>
+                        </DevWinUI:SettingsExpander.Items>
+                    </DevWinUI:SettingsExpander>
                 </StackPanel>
-            </Border>
-        </StackPanel>
-    </ScrollViewer>
+
+            </StackPanel>
+        </Grid>
+    </ScrollView>
 </Page>

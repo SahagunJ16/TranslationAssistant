@@ -1,19 +1,15 @@
-using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using TranslationAssistant.Core.Models;
 
 namespace TranslationAssistant.ViewModels;
 
 /// <summary>
-/// Wrapper around HistoryEntry for per-item checkbox selection and in-place text updates.
-/// Properties are observable so the UI updates when the entry is modified via upsert.
+/// Wrapper around HistoryEntry that exposes observable display properties and supports
+/// in-place text updates when the pipeline upserts an existing entry.
 /// </summary>
-public sealed partial class SelectableHistoryEntry : ObservableObject
+public sealed partial class HistoryEntryViewModel : ObservableObject
 {
     public HistoryEntry Entry { get; }
-
-    [ObservableProperty]
-    private bool _isSelected;
 
     [ObservableProperty]
     private string _originalText;
@@ -24,7 +20,7 @@ public sealed partial class SelectableHistoryEntry : ObservableObject
     [ObservableProperty]
     private string _formattedTimestamp;
 
-    public SelectableHistoryEntry(HistoryEntry entry)
+    public HistoryEntryViewModel(HistoryEntry entry)
     {
         Entry = entry;
         _originalText = entry.OriginalText;
@@ -48,7 +44,7 @@ public sealed partial class SelectableHistoryEntry : ObservableObject
     };
 
     /// <summary>
-    /// Update display properties from a modified HistoryEntry (for in-place upsert updates).
+    /// Updates display properties from a modified HistoryEntry (for in-place upsert updates).
     /// </summary>
     public void UpdateFrom(HistoryEntry updated)
     {
