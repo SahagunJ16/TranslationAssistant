@@ -12,7 +12,7 @@ public class TranslationTaskQueue
 
     public (string translatedText, bool isChoke) Output { get; private set; }
 
-    public event Func<string, string, bool, Task> OnTranslationFinishedAsync;
+    public event Func<string, string, bool, Task>? OnTranslationFinishedAsync;
 
     public TranslationTaskQueue()
     {

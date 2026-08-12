@@ -84,7 +84,7 @@ public sealed partial class OverlayWindow : Window
             EnforceDocking();
     }
 
-    private void OnViewModelPropertyChanged(object sender, PropertyChangedEventArgs e)
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)
         {

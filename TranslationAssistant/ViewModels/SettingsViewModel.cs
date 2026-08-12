@@ -133,7 +133,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _historyService = historyService;
         _sessionService = sessionService;
         LoadSettings();
-        _ = CalculateDatabaseSizeAsync();
+        CalculateDatabaseSize();
     }
 
     private void LoadSettings()
@@ -271,11 +271,16 @@ public sealed partial class SettingsViewModel : ObservableObject
         _configurationService.SetValue("ShowRecentTranslations", value);
     }
 
-    private async System.Threading.Tasks.Task CalculateDatabaseSizeAsync()
+    private void CalculateDatabaseSize()
     {
         try
         {
-            var dbPath = Path.Combine(AppContext.BaseDirectory, "app.db");
+            // Must match the path App.xaml.cs configures for AppDbContext; AppContext.BaseDirectory
+            // is the install folder and never holds the runtime database.
+            var dbPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "TranslationAssistant",
+                "app.db");
             DatabasePath = dbPath;
 
             if (File.Exists(dbPath))
@@ -297,8 +302,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    public async System.Threading.Tasks.Task RefreshDatabaseSizeAsync()
+    public void RefreshDatabaseSize()
     {
-        await CalculateDatabaseSizeAsync();
+        CalculateDatabaseSize();
     }
 }

@@ -78,7 +78,7 @@ public sealed partial class SettingsPage : Page
             await _historyService.DeleteHistoryBySessionAsync(sessionId);
             
             // Refresh database size
-            await ViewModel.RefreshDatabaseSizeAsync();
+            ViewModel.RefreshDatabaseSize();
             
             // Show success message
             var successDialog = new ContentDialog
