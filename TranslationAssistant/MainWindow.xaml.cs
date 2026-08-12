@@ -79,8 +79,6 @@ namespace TranslationAssistant
             _overlayService.CloseRequested += OnOverlayServiceClosed;
 
             InitializeComponent();
-            
-            RootFrame.Navigated += RootFrame_Navigated; // Subscribed to RootFrame.Navigated earlier
 
             ExtendsContentIntoTitleBar = true;
 
