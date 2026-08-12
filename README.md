@@ -1,6 +1,8 @@
 # TranslationAssistant
 
-A modern WinUI 3 desktop application for real-time caption translation with clean architecture, strict MVVM, and a modular design.
+A WinUI 3 desktop app that translates Windows 11 Live Captions in real time. It reads the caption text
+via UI Automation, sends stabilised sentences to an OpenAI-compatible model, and shows the result in the
+app and in a floating always-on-top overlay.
 
 ## Architecture
 
@@ -12,119 +14,141 @@ The solution follows a strict layered architecture with dependency inversion:
 │  Views, ViewModels, Navigation, Overlay Window  │
 ├─────────────────────────────────────────────────┤
 │  TranslationAssistant.Application               │
-│  Abstractions, Services, Pipeline               │
+│  Abstractions, Services, Pipeline, Task Queue   │
 ├─────────────────────────────────────────────────┤
 │  TranslationAssistant.Core                      │
-│  Models, Interfaces, Enums, Results             │
+│  Models, Interfaces, Enums, Results, TextUtil   │
 ├─────────────────────────────────────────────────┤
 │  TranslationAssistant.Infrastructure            │
-│  Providers, Persistence, Diagnostics, Config    │
+│  Providers, Persistence, Capture, Config        │
 └─────────────────────────────────────────────────┘
 ```
 
 **Dependency direction:** Presentation → Application → Core ← Infrastructure
 
-## Project Structure
-
 | Project | Purpose |
 |---|---|
-| `TranslationAssistant` | WinUI 3 app – Views, ViewModels, Navigation, OverlayWindow, DI bootstrap |
-| `TranslationAssistant.Application` | Abstractions (interfaces) and orchestration services (pipeline, normalizer) |
-| `TranslationAssistant.Core` | Domain models, enums, result types, provider interface contract |
-| `TranslationAssistant.Infrastructure` | Concrete implementations – SQLite persistence, diagnostics, config, providers |
+| `TranslationAssistant` | WinUI 3 app – Views, ViewModels, navigation shell, overlay window, DI bootstrap |
+| `TranslationAssistant.Application` | Abstractions and orchestration – pipeline, task queue, normalizer, notifications |
+| `TranslationAssistant.Core` | Domain models, enums, result types, provider contract, text utilities |
+| `TranslationAssistant.Infrastructure` | SQLite persistence, caption capture, diagnostics, configuration, providers |
+| `TranslationAssistant.Tests` | xUnit tests for the pure-logic pieces (similarity scoring, task queue) |
 
 ## Features
 
-- **Live Translation Pipeline** – Captions are normalized, deduplicated, and translated via a pluggable provider abstraction with latest-wins cancellation.
-- **Floating Overlay** – An always-on-top compact window displays the latest translation in real time.
-- **Translation History** – All successful translations persist to a local SQLite database and are queryable via the History page with pagination.
-- **Diagnostics** – In-memory log buffer (capped at 1000 entries) surfaces pipeline activity, errors, and warnings in a live console view.
-- **Navigation Shell** – WinUI 3 `NavigationView` with Live, History, Providers, Settings, and Diagnostics pages.
+- **Live caption capture** – Attaches to the Windows 11 Live Captions window through UI Automation and
+  polls its caption text block.
+- **Stabilised translation pipeline** – Captions are normalized and buffered; a translation is dispatched
+  on end-of-sentence punctuation, on a speaker pause, or once an incomplete sentence runs long, so the
+  API is not called on every keystroke-sized update.
+- **Latest-wins dispatch** – When a completed translation arrives, every older in-flight request is
+  cancelled, so a stale translation can never overwrite a newer one.
+- **Context-aware prompting** – Optionally replays the last N sentence pairs as conversation turns so the
+  model keeps continuity across a long utterance.
+- **Sessions** – Translations belong to a named session. The Home page lists recent sessions with entry
+  counts so a sitting can be resumed or started fresh.
+- **Floating overlay** – Always-on-top, draggable, remembers its position; font size and opacity are
+  configurable.
+- **History** – Text search, date-range filtering, session scoping, day grouping, batch delete, and CSV
+  export. Nothing is pruned automatically.
+- **Diagnostics** – Live log view with a date filter, copy, and export.
 
-## Technology Stack
+## Translation pipeline
+
+```
+Live Captions → Normalize → Buffer ──┬─ ends with EOS punctuation ─┐
+                                     ├─ speaker paused (idle)      ├─→ TranslationTaskQueue → Provider
+                                     └─ sentence ran long (sync)   ┘            │
+                                                                                ↓
+                                                            ┌───────────────────┼──────────────┐
+                                                            ↓                   ↓              ↓
+                                                    Overlay update        Live page      History (on finalize)
+```
+
+Only finalised sentences reach the database. Before inserting, the pipeline compares the sentence against
+the last stored row; if similarity exceeds `TextUtil.SIM_THRESHOLD` (or the new text extends the old as a
+prefix) it replaces that row instead of appending a fragment.
+
+## Technology stack
 
 | Technology | Usage |
 |---|---|
 | .NET 8 | Runtime |
-| WinUI 3 (Windows App SDK) | UI framework |
-| CommunityToolkit.Mvvm | MVVM infrastructure (ObservableObject, RelayCommand) |
+| WinUI 3 (Windows App SDK 1.8) | UI framework |
+| DevWinUI | Settings cards and shell controls |
+| CommunityToolkit.Mvvm | `ObservableObject`, `RelayCommand` |
 | Microsoft.Extensions.Hosting | Dependency injection, logging |
-| Entity Framework Core + SQLite | Persistence |
+| EF Core + SQLite | Persistence and migrations |
+| Interop.UIAutomationClient | Live Captions capture |
+| xUnit | Tests |
 
 ## Pages
 
 | Page | Description |
 |---|---|
-| **Live** | Start/stop caption capture, toggle overlay, view pipeline status and latest translation |
-| **History** | Browse past translations with timestamps, paginated from SQLite |
-| **Providers** | View active translation provider (currently DummyProvider) |
-| **Settings** | Placeholder sections for Translation, Overlay, and Data configuration |
-| **Diagnostics** | Live log viewer with empty-state indicator |
-
-## Translation Pipeline Flow
-
-```
-Caption Received → Normalize → Deduplicate → Provider.TranslateAsync
-                                                    ↓
-                                              TranslationResult
-                                                    ↓
-                                    ┌───────────────┼──────────────┐
-                                    ↓               ↓              ↓
-                              Save History    Overlay Update    UI Update
-```
-
-- **Latest-wins:** A new caption cancels any in-flight translation job.
-- **Provider timeout:** Handled via `CancellationToken` propagation.
+| **Home** | Recent sessions with entry counts; resume one or start a new session |
+| **Live** | Active original and translated caption cards, recent finalized captions, session rename, start/stop |
+| **History** | Search, filter, group, delete, and export past translations |
+| **Diagnostics** | Live log view with date filter, copy, and export |
+| **Settings** | Translation, behaviour, appearance, and data settings; drills into Providers and Overlay |
 
 ## Building
 
+The `.slnx` solution format requires Visual Studio 2022 17.10+ or a newer SDK than 8.0.x — `dotnet build`
+on the `.slnx` fails with `MSB4068` on .NET SDK 8. Build the app project directly:
+
 ```bash
-dotnet build TranslationAssistant.slnx
+dotnet build TranslationAssistant/TranslationAssistant.csproj -p:Platform=x64 -p:PublishProfile=win-x64
+```
+
+An explicit platform is required. Building as `AnyCPU` fails, because a packaged .NET app with an app
+host cannot be architecture-neutral.
+
+Tests target `net8.0` and build without a platform:
+
+```bash
+dotnet test TranslationAssistant.Tests/TranslationAssistant.Tests.csproj
 ```
 
 Requires:
 - .NET 8 SDK
 - Windows App SDK 1.8+
-- Windows 10 (19041) or later
+- Windows 11 22H2 or later (Live Captions is not present on Windows 10)
 
 ## Running
 
-```bash
-dotnet run --project TranslationAssistant
-```
+Press **F5** in Visual Studio, or run the built app from
+`TranslationAssistant/bin/x64/Debug/net8.0-windows10.0.19041.0/`.
 
-Or press **F5** in Visual Studio.
+Before the first run, open **Settings → Providers** and enter an API key. Turn on Live Captions with
+**Win + Ctrl + L**, or enable "Launch Live Captions automatically" in Settings.
 
-## Data Storage
+## Data storage
 
-- **SQLite database:** `%LOCALAPPDATA%\TranslationAssistant\app.db`
-- Created automatically on first launch via `EnsureCreated()`.
+- **Database:** `%LOCALAPPDATA%\TranslationAssistant\app.db`, created and migrated on launch.
+- **Settings:** JSON, written through `FileConfigurationService`.
 
-## Known Limitations
+If a database created by an older `EnsureCreated()` build is found, it is deleted and rebuilt from
+migrations on startup.
 
-1. **Mock provider only** – `DummyTranslationProvider` simulates a 500ms delay. Real providers (OpenAI, DeepL, etc.) are not yet integrated.
-2. **Mock caption source** – `MockCaptionCaptureService` generates test captions. Real OS caption capture is not yet connected.
-3. **Settings are in-memory** – `InMemoryConfigurationService` does not persist between sessions. A file-backed or registry-backed implementation is needed.
-4. **No unit tests** – The `Tests` project is not yet created. The architecture supports testing via interface abstractions.
-5. **Overlay positioning** – The overlay can be dragged freely but does not remember its position between sessions.
-6. **History pagination** – The "Load More" capability exists in the ViewModel but is not yet exposed via a UI button.
+## Known limitations
 
-## Design Decisions
+1. **Single provider** – Only the OpenAI-compatible chat completions API is implemented. `DummyTranslationProvider`
+   and `MockCaptionCaptureService` remain in the tree for offline testing but are not registered in DI.
+2. **No tray icon** – Closing the window exits the process; there is no minimize-to-tray.
+3. **Test coverage is narrow** – Only `TextUtil` and `TranslationTaskQueue` are covered. The pipeline,
+   services, and ViewModels have no tests.
+4. **Capture is polling-based** – The UI Automation loop polls the caption text block rather than
+   subscribing to property-change events.
 
-- **`TranslationAssistant.*` naming** was adopted instead of the spec's `LiveCaptionsTranslator.*` to match the Visual Studio project template that was already in place.
-- **Navigation routing** lives in `MainWindow.xaml.cs` because WinUI `NavigationView` events require direct access to the `Frame`. The `ShellViewModel` is deliberately minimal.
-- **`OverlayWindow`** sits in the app root (not `Views/`) because it is a `Window`, not a `Page`.
-- **`DiagnosticsService`** uses a `ConcurrentQueue<string>` capped at 1000 entries to prevent unbounded memory growth while keeping recent logs immediately available.
+## Design decisions
 
-## RebuildPlan Compliance
-
-| Rule | Status |
-|---|---|
-| UI must not contain business logic | ✅ Code-behind only dispatches to ViewModels |
-| ViewModels orchestrate services only | ✅ No direct DB/provider access |
-| Core contains models and contracts | ✅ |
-| Infrastructure implements Core interfaces | ✅ |
-| No SQL in ViewModels | ✅ |
-| No provider calls from Views | ✅ |
-| No business logic in code-behind | ✅ |
-| Strict layer dependency direction | ✅ Presentation → Application → Core ← Infrastructure |
+- **`TranslationAssistant.*` naming** was kept instead of the spec's `LiveCaptionsTranslator.*` to match
+  the project template already in place.
+- **Navigation routing** lives in `MainWindow.xaml.cs` because WinUI's `NavigationView` needs direct
+  access to the `Frame`. `ShellViewModel` is deliberately minimal.
+- **`OverlayWindow`** sits in the app root rather than `Views/` because it is a `Window`, not a `Page`.
+- **Page titles** are declared with the `Shell.HeaderTitle` attached property and relayed to the title
+  bar by `HeaderService`, so pages do not host their own chrome.
+- **`DiagnosticsService`** caps its buffer at 1000 entries to bound memory while keeping recent logs
+  immediately available.
