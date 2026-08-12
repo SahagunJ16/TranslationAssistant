@@ -379,3 +379,11 @@ AppData/
 
 # Translation Assistant Local Keys/Certs (Uncomment to ignore)
 # TranslationAssistant_TemporaryKey.pfx
+
+# Local SQLite databases (runtime db lives in %LOCALAPPDATA%; these are scratch copies)
+*.db
+*.db-shm
+*.db-wal
+
+# Captured build output
+build_output.txt
