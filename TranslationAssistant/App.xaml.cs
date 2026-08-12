@@ -111,8 +111,41 @@ namespace TranslationAssistant
             // Initialize session based on user preference (must complete before window activates)
             InitializeSessionAsync().GetAwaiter().GetResult();
 
+            LaunchLiveCaptionsIfConfigured();
+
             _window = Host.Services.GetRequiredService<MainWindow>();
             _window.Activate();
+        }
+
+        /// <summary>
+        /// Starts Windows Live Captions when the user has opted in. The capture service only attaches to an
+        /// already-running instance, so without this the user has to press Win+Ctrl+L before every session.
+        /// </summary>
+        private void LaunchLiveCaptionsIfConfigured()
+        {
+            var configService = Host.Services.GetRequiredService<IConfigurationService>();
+            var diagnostics = Host.Services.GetRequiredService<IDiagnosticsService>();
+
+            if (!configService.GetValue("AutoLaunchLiveCaptions", false))
+                return;
+
+            try
+            {
+                if (System.Diagnostics.Process.GetProcessesByName("LiveCaptions").Length > 0)
+                    return;
+
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = "LiveCaptions",
+                    UseShellExecute = true
+                });
+                diagnostics.LogInformation("Launched Windows Live Captions.");
+            }
+            catch (Exception ex)
+            {
+                // Live Captions is unavailable on some Windows builds; the capture service will warn the user.
+                diagnostics.LogWarning($"Could not auto-launch Live Captions: {ex.Message}");
+            }
         }
 
         private async Task InitializeSessionAsync()
