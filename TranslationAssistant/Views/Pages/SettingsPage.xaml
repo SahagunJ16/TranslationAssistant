@@ -62,15 +62,6 @@
                     </DevWinUI:SettingsCard>
 
                     <DevWinUI:SettingsCard
-                        Header="Exit button behavior"
-                        Description="Minimize to system tray instead of closing the app.">
-                        <DevWinUI:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE711;" />
-                        </DevWinUI:SettingsCard.HeaderIcon>
-                        <ToggleSwitch IsOn="{x:Bind ViewModel.MinimizeToTray, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                    </DevWinUI:SettingsCard>
-
-                    <DevWinUI:SettingsCard
                         Header="Launch Live Captions automatically"
                         Description="Automatically open Windows Live Captions when the app starts.">
                         <DevWinUI:SettingsCard.HeaderIcon>

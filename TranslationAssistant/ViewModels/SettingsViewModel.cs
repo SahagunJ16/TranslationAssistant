@@ -105,9 +105,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     private SessionLaunchBehavior _sessionLaunchBehavior;
 
     [ObservableProperty]
-    private bool _minimizeToTray;
-
-    [ObservableProperty]
     private bool _autoLaunchLiveCaptions;
 
     [ObservableProperty]
@@ -171,7 +168,6 @@ public sealed partial class SettingsViewModel : ObservableObject
             ?? AvailableProviders[0];
 
         SessionLaunchBehavior = (SessionLaunchBehavior)_configurationService.GetValue("SessionLaunchBehavior", 0);
-        MinimizeToTray = _configurationService.GetValue("MinimizeToTray", false);
         AutoLaunchLiveCaptions = _configurationService.GetValue("AutoLaunchLiveCaptions", false);
         ShowRecentTranslations = _configurationService.GetValue("ShowRecentTranslations", true);
     }
@@ -263,11 +259,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         _configurationService.SetValue("SessionLaunchBehavior", (int)value);
         OnPropertyChanged(nameof(SessionLaunchBehaviorIndex));
-    }
-
-    partial void OnMinimizeToTrayChanged(bool value)
-    {
-        _configurationService.SetValue("MinimizeToTray", value);
     }
 
     partial void OnAutoLaunchLiveCaptionsChanged(bool value)
